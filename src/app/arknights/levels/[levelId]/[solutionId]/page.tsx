@@ -1,0 +1,272 @@
+"use client"
+
+import Link from "next/link"
+import { useParams } from "next/navigation"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Icon } from "@/components/Icon"
+import { OperatorTile } from "@/components/OperatorTile"
+import { MapBoard, MapLegend, type BoardPlacement } from "@/components/MapBoard"
+import { AiButton, PageTitle, btnGhost, card } from "@/components/ui"
+import { canDeploy, deployHint, getMap } from "@/lib/maps"
+import { seedCharacters } from "@/lib/seed"
+import { mapDuration } from "@/lib/sim"
+import { fmtTime, uid, useStore } from "@/lib/store"
+import type { Character, Placement, Solution, SolutionStore } from "@/lib/types"
+
+const RESULTS = ["Not run", "Failed", "1 star", "2 star", "3 star - All clear"]
+const DIRS = ["R", "D", "L", "U"] as const
+const pill = (on: boolean) => `rounded-lg border-2 px-3 py-1 text-sm font-bold ${on ? "border-ash-900 bg-ash-900 text-white" : "border-ash-300 bg-white text-ash-700"}`
+
+export default function LevelEdit() {
+  const { levelId, solutionId } = useParams<{ levelId: string; solutionId: string }>()
+  const [store, setStore, ready] = useStore<SolutionStore>("solutions", {})
+  const [characters] = useStore<Character[]>("characters-v2", seedCharacters)
+  const [view, setView] = useState<"map" | "details">("map")
+  const [pool, setPool] = useState<"owned" | "all">("owned")
+  const [q, setQ] = useState("")
+  const [t, setT] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const [routes, setRoutes] = useState(true)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [hover, setHover] = useState<[number, number] | null>(null)
+  const [msg, setMsg] = useState("")
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [squadOver, setSquadOver] = useState(false)
+
+  const map = getMap(levelId)
+  const duration = useMemo(() => (map ? mapDuration(map) : 0), [map])
+  const sol = store[levelId]?.find((s) => s.id === solutionId)
+  const byId = (id: string) => characters.find((c) => c.id === id)
+
+  // playback loop
+  const tRef = useRef(t)
+  tRef.current = t
+  useEffect(() => {
+    if (!playing) return
+    let raf = 0, last = performance.now()
+    const tick = (now: number) => {
+      const next = tRef.current + ((now - last) / 1000) * speed
+      last = now
+      if (next >= duration) { setT(duration); setPlaying(false); return }
+      setT(next)
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [playing, speed, duration])
+
+  if (!ready) return null
+  if (!map || !sol) {
+    return (
+      <>
+        <PageTitle icon="map" title="Solution not found" />
+        <Link href="/arknights/levels" className={btnGhost}><Icon name="back" className="size-4" /> Back to levels</Link>
+      </>
+    )
+  }
+
+  const patch = (p: Partial<Solution>) =>
+    setStore((all) => ({
+      ...all,
+      [levelId]: (all[levelId] ?? []).map((s) => (s.id === sol.id ? { ...s, ...p, modified: new Date().toISOString().slice(0, 10) } : s)),
+    }))
+
+  const toggleSquad = (id: string) => {
+    if (sol.squad.includes(id)) {
+      patch({ squad: sol.squad.filter((x) => x !== id), placements: sol.placements.filter((p) => p.charId !== id) })
+      if (picked === id) setPicked(null)
+    } else if (sol.squad.length >= map.limit) setMsg(`This level allows ${map.limit} deployments.`)
+    else patch({ squad: [...sol.squad, id] })
+  }
+
+  const placed = (r: number, c: number) => sol.placements.find((p) => p.row === r && p.col === c && p.t <= t)
+  const pickedChar = picked ? byId(picked) : null
+
+  /** Deploys a character at the playhead time; adds them to the squad if they are not in it yet. */
+  function deploy(charId: string, r: number, c: number) {
+    const ch = byId(charId)
+    if (!ch) return
+    const tile = map!.grid[r][c]
+    if (!"mra".includes(tile)) return setMsg("You can't deploy on that tile.")
+    if (!canDeploy(tile, ch.cls)) return setMsg(`${ch.cls} can only deploy on ${deployHint(ch.cls)}.`)
+    if (sol!.placements.some((p) => p.row === r && p.col === c && p.charId !== charId)) return setMsg("Another character is already deployed there.")
+    const inSquad = sol!.squad.includes(charId)
+    if (!inSquad && sol!.squad.length >= map!.limit) return setMsg(`This level allows ${map!.limit} deployments.`)
+    const np: Placement = { id: uid(), charId, row: r, col: c, dir: "R", t: Math.round(t) }
+    patch({ squad: inSquad ? sol!.squad : [...sol!.squad, charId], placements: [...sol!.placements.filter((p) => p.charId !== charId), np] })
+    setMsg(`${ch.name} deployed at ${fmtTime(np.t)}.`)
+  }
+
+  function tileClick(r: number, c: number) {
+    const here = placed(r, c)
+    if (here) {
+      const next = DIRS[(DIRS.indexOf(here.dir) + 1) % 4]
+      patch({ placements: sol!.placements.map((p) => (p.id === here.id ? { ...p, dir: next } : p)) })
+      setMsg("Turned the character. Click again to keep turning.")
+      return
+    }
+    if (!pickedChar) return setMsg("Pick a character from your squad first, or drag one onto the map.")
+    deploy(pickedChar.id, r, c)
+  }
+
+  const DRAG = "nsolve-char:"
+  const dragProps = (id: string) => ({
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => { e.dataTransfer.setData("text/plain", DRAG + id); e.dataTransfer.effectAllowed = "copyMove"; setDragId(id) },
+    onDragEnd: () => { setDragId(null); setHover(null) },
+  })
+  const dropId = (e: React.DragEvent) => {
+    const raw = e.dataTransfer.getData("text/plain")
+    return raw.startsWith(DRAG) ? raw.slice(DRAG.length) : null
+  }
+
+  const board: BoardPlacement[] = sol.placements
+    .filter((p) => p.t <= t)
+    .map((p) => ({ id: p.id, label: (byId(p.charId)?.name ?? "?").replace(/^Example /, "").slice(0, 2), name: byId(p.charId)?.name ?? "Unknown", cls: byId(p.charId)?.cls, gameId: byId(p.charId)?.gameId, rarity: byId(p.charId)?.rarity, row: p.row, col: p.col, dir: p.dir, selected: p.charId === picked }))
+
+  const tintChar = dragId ? byId(dragId) : pickedChar
+  const legal = tintChar && hover
+    ? (r: number, c: number) => (r === hover[0] && c === hover[1] ? !placed(r, c) && canDeploy(map.grid[r][c], tintChar.cls) && "mra".includes(map.grid[r][c]) : null)
+    : undefined
+
+  const candidates = characters.filter((c) => (pool === "all" || c.owned) && c.name.toLowerCase().includes(q.toLowerCase()))
+  const pct = (s: number) => `${(s / duration) * 100}%`
+  const ordered = [...sol.placements].sort((a, b) => a.t - b.t)
+
+  return (
+    <>
+      <PageTitle icon="edit" title={`Arknights: Level Placement (Edit) - ${map.code} ${map.name}`} sub={sol.name} />
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Link href="/arknights/levels" className={btnGhost}><Icon name="back" className="size-4" /> Back</Link>
+        <AiButton>Solve with AI</AiButton>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
+        <section className={`${card} p-5`}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex gap-1">
+              <button type="button" onClick={() => setView("map")} className={pill(view === "map")}>Map View</button>
+              <button type="button" onClick={() => setView("details")} className={pill(view === "details")}>Details View</button>
+            </div>
+            <label className="flex items-center gap-2 text-sm font-bold">
+              <input type="checkbox" checked={routes} onChange={(e) => setRoutes(e.target.checked)} className="size-4 accent-ember-500" /> Enemy routes
+            </label>
+          </div>
+
+          {view === "map" ? (
+            <MapBoard map={map} t={t} showRoutes={routes} placements={board} onTileClick={tileClick} onHoverTile={setHover} onDropTile={(r, c, e) => { const id = dropId(e); setDragId(null); if (id) deploy(id, r, c) }} legal={legal} />
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <h3 className="mb-1 font-extrabold">Deployments</h3>
+                {ordered.length === 0 ? <p className="text-sm text-ash-500">Nothing deployed yet.</p> : (
+                  <ul className="space-y-1 text-sm">
+                    {ordered.map((p) => (
+                      <li key={p.id} className="flex items-center justify-between rounded-lg bg-ash-50 px-3 py-1.5">
+                        <span><b>{fmtTime(p.t)}</b> {byId(p.charId)?.name ?? "Unknown"} at row {p.row + 1}, col {p.col + 1} facing {p.dir}</span>
+                        <button type="button" onClick={() => patch({ placements: sol.placements.filter((x) => x.id !== p.id) })} className="font-bold text-ember-600">Remove</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div>
+                <h3 className="mb-1 font-extrabold">Enemy waves ({map.spawns.length})</h3>
+                <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
+                  {map.spawns.map((s, i) => (
+                    <li key={i} className={`rounded-lg px-3 py-1 ${s.t <= t ? "bg-ember-100" : "bg-ash-50"}`}><b>{fmtTime(s.t)}</b> {map.enemies[s.e].name}{map.enemies[s.e].flying ? " (flying)" : ""}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+          <div className="mt-2"><MapLegend /></div>
+          <p className="mt-2 min-h-5 text-sm font-bold text-ash-700" role="status">{msg || (pickedChar ? `Placing ${pickedChar.name}: click a tile.` : "Pick a character, then click a tile to deploy at the playhead time.")}</p>
+
+          <div className="mt-3 rounded-xl bg-ash-50 p-4">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => { if (t >= duration) setT(0); setPlaying((p) => !p) }} className={pill(playing)}>{playing ? "Pause" : "Play"}</button>
+              <button type="button" onClick={() => { setPlaying(false); setT(0) }} className={pill(false)}>Restart</button>
+              {[1, 2, 4].map((s) => <button key={s} type="button" onClick={() => setSpeed(s)} className={pill(speed === s)}>{s}x</button>)}
+              <span className="ml-auto text-sm font-extrabold">{fmtTime(t)} / {fmtTime(duration)}</span>
+            </div>
+            <div className="relative">
+              <input type="range" min={0} max={duration} step={0.1} value={t} aria-label="Playhead" onChange={(e) => { setPlaying(false); setT(Number(e.target.value)) }} className="relative z-10 w-full" />
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 overflow-hidden rounded-full bg-ash-200" aria-hidden>
+                <div className="absolute h-full bg-ember-100" style={{ left: pct(sol.keepFrom), width: pct(sol.keepTo - sol.keepFrom) }} />
+              </div>
+              {sol.placements.map((p) => (
+                <span key={p.id} title={`${fmtTime(p.t)} ${byId(p.charId)?.name ?? ""} deployed`} className="absolute -bottom-3 size-2 -translate-x-1/2 rotate-45 bg-ember-500" style={{ left: pct(p.t) }} />
+              ))}
+            </div>
+            <p className="mt-4 text-xs text-ash-500">Red diamonds mark deployments. The shaded stretch is the part you keep. Enemies follow the real wave schedule and routes, but operators don't block or attack yet.</p>
+            <div className="mt-2 space-y-1">
+              <label className="flex items-center gap-3 text-sm font-bold"><span className="w-12">From</span>
+                <input type="range" min={0} max={duration} value={sol.keepFrom} onChange={(e) => patch({ keepFrom: Math.min(Number(e.target.value), sol.keepTo) })} className="flex-1" /><span className="w-12 text-right">{fmtTime(sol.keepFrom)}</span></label>
+              <label className="flex items-center gap-3 text-sm font-bold"><span className="w-12">To</span>
+                <input type="range" min={0} max={duration} value={sol.keepTo} onChange={(e) => patch({ keepTo: Math.max(Number(e.target.value), sol.keepFrom) })} className="flex-1" /><span className="w-12 text-right">{fmtTime(sol.keepTo)}</span></label>
+            </div>
+          </div>
+        </section>
+
+        <aside className={`${card} p-5`}>
+          <h2 className="mb-1 font-extrabold">Current squad ({sol.squad.length}/{map.limit})</h2>
+          <p className="mb-2 text-xs text-ash-500">Click a squad member, then a tile, or drag them onto the map to deploy.</p>
+          <ul
+            className={`mb-4 min-h-14 space-y-1 rounded-xl border-2 border-dashed p-1 ${squadOver ? "border-ember-500 bg-ember-100" : "border-transparent"}`}
+            onDragOver={(e) => { e.preventDefault(); setSquadOver(true) }}
+            onDragLeave={() => setSquadOver(false)}
+            onDrop={(e) => { e.preventDefault(); setSquadOver(false); const id = dropId(e); setDragId(null); if (id && !sol.squad.includes(id)) toggleSquad(id) }}
+          >
+            {sol.squad.length === 0 && <li className="p-2 text-sm text-ash-500">No characters picked yet. Drag characters here, or click them below.</li>}
+            {sol.squad.map((id) => {
+              const c = byId(id)
+              const p = sol.placements.find((x) => x.charId === id)
+              return (
+                <li key={id} {...dragProps(id)} className={`flex cursor-grab items-center justify-between rounded-lg border-2 px-3 py-1.5 text-sm font-bold ${picked === id ? "border-ember-500 bg-ember-100" : "border-transparent bg-ash-50"}`}>
+                  <button type="button" onClick={() => { setPicked(picked === id ? null : id); setMsg("") }} className="flex flex-1 items-center gap-3 text-left">
+                    <OperatorTile name={c?.name ?? "?"} cls={c?.cls} gameId={c?.gameId} rarity={c?.rarity} size={44} showName={false} selected={picked === id} />
+                    <span>{c ? c.name : "Unknown character"}<br /><span className="text-xs font-normal text-ash-500">{c?.cls} · {p ? `placed ${fmtTime(p.t)}` : "not placed"}</span></span>
+                  </button>
+                  <button type="button" onClick={() => toggleSquad(id)} aria-label="Remove from squad" className="text-ember-600">Remove</button>
+                </li>
+              )
+            })}
+          </ul>
+
+          <label className="mb-3 block text-sm font-bold">Support unit
+            <select value={sol.support ?? ""} onChange={(e) => patch({ support: e.target.value || null })} className="mt-1 w-full">
+              <option value="">None</option>
+              {characters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <label className="mb-3 block text-sm font-bold">Result (from your own run)
+            <select value={sol.result} onChange={(e) => patch({ result: e.target.value })} className="mt-1 w-full">{RESULTS.map((r) => <option key={r}>{r}</option>)}</select>
+          </label>
+          <label className="mb-4 block text-sm font-bold">Challenge mode
+            <input value={sol.challenge} onChange={(e) => patch({ challenge: e.target.value })} className="mt-1 w-full" />
+          </label>
+
+          <div className="mb-2 flex gap-1">
+            <button type="button" onClick={() => setPool("owned")} className={pill(pool === "owned")}>All characters owned</button>
+            <button type="button" onClick={() => setPool("all")} className={pill(pool === "all")}>All characters</button>
+          </div>
+          <input aria-label="Search characters" placeholder="Search..." value={q} onChange={(e) => setQ(e.target.value)} className="mb-2 w-full" />
+          <ul className="max-h-56 space-y-1 overflow-y-auto">
+            {candidates.map((c) => (
+              <li key={c.id} {...dragProps(c.id)} className="cursor-grab">
+                <button type="button" onClick={() => toggleSquad(c.id)} className={`flex w-full items-center justify-between rounded-lg border-2 px-3 py-1.5 text-left text-sm font-bold ${sol.squad.includes(c.id) ? "border-ember-500 bg-ember-100" : "border-ash-200 bg-white hover:bg-ash-50"}`}>
+                  <span className="flex items-center gap-3"><OperatorTile name={c.name} cls={c.cls} gameId={c.gameId} rarity={c.rarity} size={36} showName={false} /><span>{c.name} <span className="font-normal text-ash-500">{c.cls}</span></span></span>
+                  {sol.squad.includes(c.id) && <Icon name="check" className="size-4 text-ember-600" />}
+                </button>
+              </li>
+            ))}
+            {candidates.length === 0 && <li className="text-sm text-ash-500">No characters. Add some on the Character Info page.</li>}
+          </ul>
+          <p className="mt-3 text-xs text-ash-500">Drag a character into the squad, or straight onto a map tile. Character data comes from the Character Info page. Changes save automatically.</p>
+        </aside>
+      </div>
+    </>
+  )
+}

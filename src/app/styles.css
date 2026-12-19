@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  /* Ash: the gray scale */
+  --color-ash-50: #f5f5f6;
+  --color-ash-100: #e9eaec;
+  --color-ash-200: #d4d6da;
+  --color-ash-300: #b6b9bf;
+  --color-ash-400: #8b8f97;
+  --color-ash-500: #6a6e76;
+  --color-ash-700: #3d4047;
+  --color-ash-900: #1b1c20;
+  /* Ember: the red accent, used for primary buttons */
+  --color-ember-100: #fde3e1;
+  --color-ember-400: #ef4a42;
+  --color-ember-500: #d92d26;
+  --color-ember-600: #b3201b;
+  --color-ember-900: #5a0f0c;
+  /* Status colors */
+  --color-ok-100: #dcf1e2;
+  --color-ok-500: #2f8f4e;
+}
+
+@layer base {
+  body {
+    background: var(--color-ash-50);
+    color: var(--color-ash-900);
+  }
+  input,
+  textarea,
+  select {
+    border: 2px solid var(--color-ash-200);
+    border-radius: 0.75rem;
+    background: #fff;
+    padding: 0.5rem 0.75rem;
+    outline: none;
+  }
+  input:focus,
+  textarea:focus,
+  select:focus {
+    border-color: var(--color-ember-400);
+    box-shadow: 0 0 0 3px #ef4a4233;
+  }
+  input[type="range"] {
+    padding: 0;
+    border: 0;
+    accent-color: var(--color-ember-500);
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+/* Thin scrollbar that only shows while the pointer is over the element (sidebar) */
+.autohide-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.autohide-scroll:hover,
+.autohide-scroll:focus-within {
+  scrollbar-color: var(--color-ash-400) transparent;
+}

@@ -1,0 +1,53 @@
+export type Placement = {
+  id: string
+  charId: string
+  row: number
+  col: number
+  dir: "U" | "R" | "D" | "L"
+  /** Playhead time (seconds) when the character was deployed. */
+  t: number
+}
+
+export type Solution = {
+  id: string
+  name: string
+  modified: string // ISO date
+  /** The user's own result from trying the solution in the game. */
+  result: string
+  challenge: string
+  /** Trim range in seconds, chosen on the edit page timeline. */
+  keepFrom: number
+  keepTo: number
+  squad: string[] // character ids
+  support: string | null
+  placements: Placement[]
+}
+
+/** User solutions, keyed by map id (see lib/maps.ts). */
+export type SolutionStore = Record<string, Solution[]>
+
+export type Character = {
+  id: string
+  /** Game id (for example char_002_amiya), set when picked from the game data. */
+  gameId?: string
+  rarity?: number
+  name: string
+  cls: string
+  elite: 0 | 1 | 2
+  level: number
+  stats: string
+  source: string
+  owned: boolean
+}
+
+export type Farm = {
+  id: string
+  name: string
+  flow: string
+  seed: string
+  version: string
+  coords: string
+  chunks: number
+  status: "Verified" | "Unverified"
+  verification: "AI" | "manual" | null
+}

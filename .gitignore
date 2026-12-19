@@ -1,0 +1,20 @@
+# dependencies and build output
+node_modules
+.next
+next-env.d.ts
+*.tsbuildinfo
+
+# secrets: never commit these (future API keys, database URLs, etc.)
+.env
+.env.*
+!.env.example
+
+# draw.io auto-backup and lock files
+.$*.bkp
+.$*.dtmp
+*.drawio.bkp
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+*.log

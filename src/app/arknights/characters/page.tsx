@@ -1,0 +1,148 @@
+"use client"
+
+import { useMemo, useState } from "react"
+import { Icon } from "@/components/Icon"
+import { OperatorTile } from "@/components/OperatorTile"
+import { PageTitle, btnDanger, btnGhost, btnPrimary, card } from "@/components/ui"
+import operators from "@/data/operators.json"
+import { seedCharacters } from "@/lib/seed"
+import { uid, useStore } from "@/lib/store"
+import type { Character } from "@/lib/types"
+
+type Operator = { id: string; name: string; cls: string; rarity: number }
+const gameOperators = operators as Operator[]
+const classes = ["Vanguard", "Guard", "Defender", "Sniper", "Caster", "Medic", "Supporter", "Specialist"]
+const SOURCE = "ArknightsGameData (YoStar, English)"
+
+export default function Characters() {
+  const [chars, setChars, ready] = useStore<Character[]>("characters-v2", seedCharacters)
+  const [q, setQ] = useState("")
+  const [cls, setCls] = useState("All")
+  const [sel, setSel] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [pickQ, setPickQ] = useState("")
+  const [manual, setManual] = useState({ name: "", cls: "Defender" })
+
+  const shown = chars.filter((c) => (cls === "All" || c.cls === cls) && c.name.toLowerCase().includes(q.toLowerCase()))
+  const cur = chars.find((c) => c.id === sel) ?? null
+  const patch = (p: Partial<Character>) => cur && setChars((all) => all.map((c) => (c.id === cur.id ? { ...c, ...p } : c)))
+
+  const matches = useMemo(() => {
+    const s = pickQ.trim().toLowerCase()
+    return s ? gameOperators.filter((o) => o.name.toLowerCase().includes(s)).slice(0, 12) : []
+  }, [pickQ])
+
+  function addFromGame(o: Operator) {
+    const existing = chars.find((c) => c.gameId === o.id)
+    if (existing) { setSel(existing.id); setAdding(false); return }
+    const c: Character = { id: uid(), gameId: o.id, rarity: o.rarity, name: o.name, cls: o.cls, elite: 0, level: 1, stats: "", source: SOURCE, owned: true }
+    setChars((p) => [...p, c])
+    setSel(c.id)
+    setPickQ("")
+    setAdding(false)
+  }
+
+  function addManual() {
+    if (!manual.name.trim()) return
+    const c: Character = { id: uid(), name: manual.name.trim(), cls: manual.cls, elite: 0, level: 1, stats: "", source: "", owned: true }
+    setChars((p) => [...p, c])
+    setSel(c.id)
+    setManual({ name: "", cls: "Defender" })
+    setAdding(false)
+  }
+
+  return (
+    <>
+      <PageTitle icon="users" title="Arknights: Character Info" sub="Stats here are the default for the Level Placement page" />
+      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+        <section className={`${card} p-5`}>
+          <div className="mb-4 flex flex-wrap gap-2">
+            <input aria-label="Search characters" placeholder="Search..." value={q} onChange={(e) => setQ(e.target.value)} className="min-w-40 flex-1" />
+            <select aria-label="Filter by class" value={cls} onChange={(e) => setCls(e.target.value)}>
+              <option>All</option>
+              {classes.map((c) => <option key={c}>{c}</option>)}
+            </select>
+            <button type="button" onClick={() => setAdding((a) => !a)} className={btnPrimary}><Icon name="plus" className="size-4" /> Add new character</button>
+          </div>
+
+          {adding && (
+            <div className="mb-4 rounded-xl border-2 border-ash-200 bg-ash-50 p-4">
+              <label className="block text-sm font-bold">Pick from the game data ({gameOperators.length} operators)
+                <input placeholder="Type an operator name..." value={pickQ} onChange={(e) => setPickQ(e.target.value)} className="mt-1 w-full" autoFocus />
+              </label>
+              {matches.length > 0 && (
+                <ul className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+                  {matches.map((o) => (
+                    <li key={o.id}>
+                      <button type="button" onClick={() => addFromGame(o)} className="w-full rounded-lg p-1 hover:bg-white" title={`Add ${o.name}`}>
+                        <OperatorTile name={o.name} cls={o.cls} rarity={o.rarity} gameId={o.id} size={64} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {pickQ.trim() && matches.length === 0 && <p className="mt-2 text-sm text-ash-500">No operator by that name.</p>}
+              <details className="mt-3">
+                <summary className="cursor-pointer text-sm font-bold text-ash-700">Or add one by hand</summary>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input aria-label="Name" placeholder="Name" value={manual.name} onChange={(e) => setManual({ ...manual, name: e.target.value })} />
+                  <select aria-label="Class" value={manual.cls} onChange={(e) => setManual({ ...manual, cls: e.target.value })}>{classes.map((c) => <option key={c}>{c}</option>)}</select>
+                  <button type="button" onClick={addManual} className={btnGhost}>Add</button>
+                </div>
+              </details>
+              <p className="mt-3 text-xs text-ash-500">Dropping a screenshot to add characters with AI comes with the AI integration.</p>
+            </div>
+          )}
+
+          {ready && (
+            <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
+              {shown.map((c) => (
+                <li key={c.id}>
+                  <button type="button" onClick={() => setSel(c.id)} className={`w-full rounded-lg p-1.5 ${c.id === sel ? "bg-ember-100" : "hover:bg-ash-50"}`}>
+                    <OperatorTile name={c.name} cls={c.cls} rarity={c.rarity} gameId={c.gameId} size={72} selected={c.id === sel} dim={!c.owned} />
+                  </button>
+                </li>
+              ))}
+              {shown.length === 0 && <li className="col-span-full text-sm text-ash-500">No characters match.</li>}
+            </ul>
+          )}
+          <div className="mt-4 grid h-20 place-items-center rounded-xl border-2 border-dashed border-ash-300 text-sm text-ash-500">Drop screenshot to auto-add with AI (coming soon)</div>
+        </section>
+
+        <aside className={`${card} p-5`}>
+          {!cur ? (
+            <p className="text-sm text-ash-500">Select a character to see their stats.</p>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <OperatorTile name={cur.name} cls={cur.cls} gameId={cur.gameId} rarity={cur.rarity} size={72} showName={false} />
+                <div>
+                  <h2 className="text-lg font-extrabold leading-tight">{cur.name}</h2>
+                  <p className="text-sm text-ash-500">{cur.cls}{cur.rarity ? ` · ${cur.rarity}-star` : ""}</p>
+                </div>
+              </div>
+              <label className="block text-sm font-bold">Rank (Elite)
+                <select value={cur.elite} onChange={(e) => patch({ elite: Number(e.target.value) as 0 | 1 | 2 })} className="mt-1 w-full">
+                  <option value={0}>Elite 0</option><option value={1}>Elite 1</option><option value={2}>Elite 2</option>
+                </select>
+              </label>
+              <label className="block text-sm font-bold">Level: {cur.level}
+                <input type="range" min={1} max={90} value={cur.level} onChange={(e) => patch({ level: Number(e.target.value) })} className="mt-1 w-full" />
+              </label>
+              <label className="block text-sm font-bold">Stats
+                <textarea value={cur.stats} onChange={(e) => patch({ stats: e.target.value })} rows={3} className="mt-1 w-full" />
+              </label>
+              <label className="block text-sm font-bold">Source (which website)
+                <input value={cur.source} onChange={(e) => patch({ source: e.target.value })} className="mt-1 w-full" />
+              </label>
+              <label className="flex items-center gap-2 text-sm font-bold">
+                <input type="checkbox" checked={cur.owned} onChange={(e) => patch({ owned: e.target.checked })} className="size-4 accent-ember-500" /> Owned
+              </label>
+              <button type="button" onClick={() => { setChars((all) => all.filter((c) => c.id !== cur.id)); setSel(null) }} className={btnDanger}><Icon name="trash" className="size-4" /> Delete</button>
+            </div>
+          )}
+        </aside>
+      </div>
+    </>
+  )
+}

@@ -1,0 +1,116 @@
+"use client"
+
+import { useState } from "react"
+import { Icon } from "@/components/Icon"
+import { AiButton, Badge, PageTitle, btnDanger, btnGhost, btnPrimary, card } from "@/components/ui"
+import { seedFarms } from "@/lib/seed"
+import { uid, useStore } from "@/lib/store"
+import type { Farm } from "@/lib/types"
+
+export default function Farms() {
+  const [farms, setFarms, ready] = useStore<Farm[]>("farms", seedFarms)
+  const [view, setView] = useState<"map" | "grid">("grid")
+  const [sel, setSel] = useState<string | null>("f1")
+  const [name, setName] = useState("")
+
+  const cur = farms.find((f) => f.id === sel) ?? null
+  const patch = (p: Partial<Farm>) => cur && setFarms((all) => all.map((f) => (f.id === cur.id ? { ...f, ...p } : f)))
+
+  function add() {
+    const n = name.trim()
+    if (!n) return
+    const f: Farm = { id: uid(), name: n, flow: "-", seed: cur?.seed ?? "", version: cur?.version ?? "", coords: "", chunks: 0, status: "Unverified", verification: null }
+    setFarms((p) => [...p, f])
+    setSel(f.id)
+    setName("")
+  }
+
+  return (
+    <>
+      <PageTitle icon="cube" title="Minecraft: Farm Simulator" sub="Track each farm and whether its flow rate is verified" />
+      <div className="grid gap-6 lg:grid-cols-[1fr_24rem]">
+        <section className={`${card} p-5`}>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="flex gap-1">
+              {(["map", "grid"] as const).map((v) => (
+                <button key={v} type="button" onClick={() => setView(v)} className={`rounded-lg border-2 px-3 py-1 text-sm font-bold ${view === v ? "border-ash-900 bg-ash-900 text-white" : "border-ash-300 bg-white text-ash-700"}`}>
+                  {v === "map" ? "Map View" : "Grid View"}
+                </button>
+              ))}
+            </div>
+            <input aria-label="New farm name" placeholder="New farm name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} className="ml-auto w-44" />
+            <button type="button" onClick={add} className={btnPrimary}><Icon name="plus" className="size-4" /> Add farm</button>
+          </div>
+
+          {ready && view === "grid" && (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {farms.map((f) => (
+                <li key={f.id}>
+                  <button type="button" onClick={() => setSel(f.id)} className={`w-full rounded-xl border-2 p-4 text-left ${f.id === sel ? "border-ember-500 bg-ember-100" : "border-ash-200 bg-white hover:bg-ash-50"}`}>
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="font-extrabold">{f.name}</span>
+                      <Badge tone={f.status === "Verified" ? "ok" : "gray"}>{f.status}</Badge>
+                    </div>
+                    <p className="text-sm text-ash-500">{f.coords || "No coordinates"}</p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {ready && view === "map" && (
+            <div className="relative aspect-video rounded-xl border-2 border-dashed border-ash-300 bg-ash-50">
+              <p className="absolute left-3 top-2 text-xs text-ash-500">Top-down view (X across, Z down)</p>
+              {farms.map((f) => {
+                const m = /X=(-?\d+).*Z=\s*(-?\d+)/.exec(f.coords)
+                if (!m) return null
+                const left = Math.min(95, Math.max(5, 50 + Number(m[1]) / 4))
+                const top = Math.min(90, Math.max(10, 50 + (Number(m[2]) - 200) / 4))
+                return (
+                  <button key={f.id} type="button" onClick={() => setSel(f.id)} title={f.name} style={{ left: `${left}%`, top: `${top}%` }} className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 px-2 py-0.5 text-xs font-bold ${f.id === sel ? "border-ember-900 bg-ember-500 text-white" : "border-ash-900 bg-white"}`}>
+                    {f.name}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          <div className="mt-4 grid h-20 place-items-center rounded-xl border-2 border-dashed border-ash-300 text-sm text-ash-500">
+            Drop world folder to check the flow rate for all farms at once (coming soon)
+          </div>
+        </section>
+
+        <aside className={`${card} p-5`}>
+          {!cur ? (
+            <p className="text-sm text-ash-500">Select a farm.</p>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-extrabold">{cur.name}</h2>
+                <Badge tone={cur.status === "Verified" ? "ok" : "gray"}>{cur.status}</Badge>
+              </div>
+              <div className="grid aspect-video place-items-center rounded-xl border-2 border-dashed border-ash-300 bg-ash-50 text-center text-sm text-ash-500">Picture of the farm (upload comes later)</div>
+              {([
+                ["Flow rate", "flow"], ["Seed", "seed"], ["Version", "version"], ["Coordinates", "coords"],
+              ] as const).map(([label, key]) => (
+                <label key={key} className="block text-sm font-bold">{label}
+                  <input value={cur[key]} onChange={(e) => patch({ [key]: e.target.value })} className="mt-1 w-full" />
+                </label>
+              ))}
+              <label className="block text-sm font-bold">Chunks occupied
+                <input type="number" min={0} value={cur.chunks} onChange={(e) => patch({ chunks: Math.max(0, Number(e.target.value) || 0) })} className="mt-1 w-full" />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <AiButton>Simulate with AI to verify</AiButton>
+                <button type="button" onClick={() => patch(cur.status === "Verified" ? { status: "Unverified", verification: null } : { status: "Verified", verification: "manual" })} className={btnGhost}>
+                  <Icon name="check" className="size-4" /> {cur.status === "Verified" ? "Mark unverified" : "Manual verification"}
+                </button>
+              </div>
+              {cur.verification && <p className="text-xs text-ash-500">Verified by {cur.verification === "manual" ? "hand" : "AI"}.</p>}
+              <button type="button" onClick={() => { setFarms((all) => all.filter((f) => f.id !== cur.id)); setSel(null) }} className={btnDanger}><Icon name="trash" className="size-4" /> Delete farm</button>
+            </div>
+          )}
+        </aside>
+      </div>
+    </>
+  )
+}
