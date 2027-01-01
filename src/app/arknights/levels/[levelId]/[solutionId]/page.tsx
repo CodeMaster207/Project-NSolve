@@ -169,6 +169,8 @@ export default function LevelEdit() {
     ? statsAt(rangeOp, rangeChar.elite, rangeChar.level).range.map((o) => rotate(o, rangeAt.dir)).map(([r, c]) => [rangeAt.row + r, rangeAt.col + c] as [number, number])
     : undefined
 
+  // A unit waiting for DP arrives later than planned, and one that never arrives cannot retreat.
+  const onMapAt = (p: Placement) => (sim?.ids.has(p.id) ? (sim.result.deployedAt[p.id] ?? Infinity) : p.t)
   const setRetreat = (id: string, retreat: number | undefined) =>
     patch({ placements: sol.placements.map((p) => (p.id === id ? { ...p, retreat } : p)) })
   const unitName = (id: string) => byId(sol.placements.find((p) => p.id === id)?.charId ?? "")?.name ?? "Unknown"
@@ -309,7 +311,7 @@ export default function LevelEdit() {
                   </button>
                   {p && (p.retreat !== undefined
                     ? <button type="button" onClick={() => setRetreat(p.id, undefined)} title="Cancel the retreat" className="mr-3 text-ash-500">Retreats {fmtTime(p.retreat)} ×</button>
-                    : t > p.t && <button type="button" onClick={() => setRetreat(p.id, Math.round(t))} className="mr-3 text-ash-700">Retreat at {fmtTime(t)}</button>)}
+                    : t > onMapAt(p) && <button type="button" onClick={() => setRetreat(p.id, Math.max(Math.round(t), Math.floor(onMapAt(p)) + 1))} className="mr-3 text-ash-700">Retreat at {fmtTime(t)}</button>)}
                   <button type="button" onClick={() => toggleSquad(id)} aria-label="Remove from squad" className="text-ember-600">Remove</button>
                 </li>
               )

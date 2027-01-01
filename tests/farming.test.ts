@@ -34,3 +34,15 @@ test("ignores unknown stages and small samples", () => {
   const rows = [{ stageId: "s", itemId: "a", times: 500, quantity: 50 }, { stageId: "s", itemId: "b", times: 3, quantity: 3 }, { stageId: "gone", itemId: "a", times: 500, quantity: 5 }]
   assert.deepEqual(toStages(rows, { s: { code: "1-1", ap: 6 } }), [{ id: "s", code: "1-1", ap: 6, drops: { a: 0.1 } }])
 })
+
+test("uses owned stock of things that cannot be farmed", () => {
+  const recipes = { gold: { count: 1, costs: [["rare", 4], ["ore", 1]] as [string, number][] } }
+  const stages = [stage("mine", 10, { ore: 1 })]
+  const enough = planFarming({ gold: 1 }, { rare: 4 }, stages, recipes)
+  assert.deepEqual(enough.unavailable, [])
+  assert.deepEqual(enough.crafts, { gold: 1 })
+  assert.equal(enough.sanity, 10)
+  const short = planFarming({ gold: 2 }, { rare: 4 }, stages, recipes)
+  assert.equal(short.unavailable.length, 1)
+  assert.equal(short.sanity, 10)
+})

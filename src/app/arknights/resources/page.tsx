@@ -61,7 +61,10 @@ export default function Resources() {
   const broken = craft ? craftBreakdown(materials, total.items, owned) : null
   const missing = broken ? broken.raw : shortfall(total.items, owned)
   // Show everything that is needed, so the owned amounts stay editable once covered.
-  const listed = [...new Set([...(broken ? [] : Object.keys(total.items)), ...Object.keys(missing)])]
+  // When crafting, that includes every ingredient further down.
+  const needed = new Set(Object.keys(total.items))
+  if (craft) for (const id of needed) for (const [c] of materials.recipes[id]?.costs ?? []) needed.add(c)
+  const listed = [...needed]
     .sort((a, b) => materials.items[b].tier - materials.items[a].tier || materials.items[a].sort - materials.items[b].sort)
 
   function addGoal(gameId: string) {

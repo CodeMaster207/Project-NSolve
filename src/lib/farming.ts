@@ -61,21 +61,20 @@ export function planFarming(
   }
   const crafted = Object.entries(recipes)
   const items = [...new Set([...Object.keys(need), ...crafted.flatMap(([id, r]) => [id, ...r.costs.map(([c]) => c)])])]
-  const unavailable = Object.keys(need).filter((i) => !can.has(i) && need[i] > (owned[i] ?? 0))
-  const b = items.map((i) => {
-    const short = (need[i] ?? 0) - (owned[i] ?? 0)
-    return unavailable.includes(i) ? 0 : short
-  })
-  const empty = { sanity: 0, runs: [], crafts: {}, unavailable }
-  if (b.every((v) => v <= 0)) return empty
+  const b = items.map((i) => (need[i] ?? 0) - (owned[i] ?? 0))
+  if (b.every((v) => v <= 0)) return { sanity: 0, runs: [], crafts: {}, unavailable: [] }
+  // Things nothing produces get a very expensive stand-in, so the sum can always be
+  // solved: owned stock is used first, and whatever is "bought" is really missing.
+  const stuck = items.filter((i) => !can.has(i))
 
   // one row per way of getting things: running a stage, or crafting once
   const A = [
     ...stages.map((s) => items.map((i) => s.drops[i] ?? 0)),
     ...crafted.map(([id, r]) => items.map((i) => (i === id ? r.count : 0) - r.costs.reduce((a, [c, n]) => a + (c === i ? n : 0), 0))),
+    ...stuck.map((id) => items.map((i) => (i === id ? 1 : 0))),
   ]
   // crafting costs a tiny amount, so nothing is crafted without a reason
-  const c = [...stages.map((s) => s.ap), ...crafted.map(() => 1e-4)]
+  const c = [...stages.map((s) => s.ap), ...crafted.map(() => 1e-4), ...stuck.map(() => 1e6)]
   const x = simplexPrices(A, c, b)
 
   const runs = stages
@@ -86,6 +85,7 @@ export function planFarming(
     const times = Math.ceil(x[stages.length + k] - 1e-6)
     return times > 0 ? [[id, times]] : []
   }))
+  const unavailable = stuck.filter((_, k) => x[stages.length + crafted.length + k] > 1e-6)
   return { sanity: runs.reduce((a, r) => a + r.runs * r.ap, 0), runs, crafts, unavailable }
 }
 
