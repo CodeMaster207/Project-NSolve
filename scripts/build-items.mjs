@@ -68,6 +68,8 @@ const out = {
   levelLmd: consts.characterUpgradeCostMap,
   items,
   stages,
+  // EXP given by each Battle Record
+  records: Object.fromEntries(Object.values(itemTable.expItems).map((e) => [e.id, e.gainExp])),
   recipes: Object.fromEntries(Object.entries(recipes).filter(([id]) => used.has(id))),
   operators,
 }

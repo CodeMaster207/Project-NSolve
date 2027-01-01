@@ -105,3 +105,13 @@ export function toStages(
   }
   return [...out.values()]
 }
+
+export const EXP = "EXP"
+
+/** Counts Battle Record drops as EXP, using how much each record gives. */
+export function withExp(stages: Stage[], records: Record<string, number>): Stage[] {
+  return stages.map((s) => {
+    const exp = Object.entries(records).reduce((a, [id, gain]) => a + (s.drops[id] ?? 0) * gain, 0)
+    return exp ? { ...s, drops: { ...s.drops, [EXP]: exp } } : s
+  })
+}

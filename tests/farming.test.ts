@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { planFarming, toStages } from "../src/lib/farming.ts"
+import { planFarming, toStages, withExp } from "../src/lib/farming.ts"
 
 // Made-up stages and recipes (test fixtures, not game data).
 const stage = (id: string, ap: number, drops: Record<string, number>) => ({ id, code: id, ap, drops })
@@ -45,4 +45,9 @@ test("uses owned stock of things that cannot be farmed", () => {
   const short = planFarming({ gold: 2 }, { rare: 4 }, stages, recipes)
   assert.equal(short.unavailable.length, 1)
   assert.equal(short.sanity, 10)
+})
+
+test("Battle Records count as EXP", () => {
+  const p = planFarming({ EXP: 1000 }, { EXP: 200 }, withExp([stage("ls", 10, { card: 2 })], { card: 200 }), {})
+  assert.deepEqual(p.runs.map((r) => r.runs), [2])
 })

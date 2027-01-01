@@ -48,7 +48,7 @@ Solutions can be renamed, duplicated, deleted, and exported to or imported from 
 
 #### Resources
 - Totals the LMD, EXP and materials to raise operators (elite, level, skills, masteries, modules), minus what you own, optionally broken down by crafting recipes.
-- Farming plan: the stages that cover the missing materials for the least sanity. Drop rates come from [Penguin Statistics](https://penguin-stats.io) (CC BY-NC 4.0, non-commercial use only) and are fetched when you ask, not stored here.
+- Farming plan: the stages that cover the missing materials and EXP for the least sanity. Drop rates come from [Penguin Statistics](https://penguin-stats.io) (CC BY-NC 4.0, non-commercial use only) and are fetched when you ask, not stored here.
 
 ### Minecraft Farm Simulator
 - List of farms (iron, trident, gold, storage, AFK spot) with coordinates.

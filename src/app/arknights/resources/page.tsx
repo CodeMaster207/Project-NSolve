@@ -146,7 +146,7 @@ export default function Resources() {
           <p className="mt-3 text-xs text-ash-500">From ArknightsGameData (YoStar, English), fetched {data.fetched}. Potential tokens are not counted, and crafting byproducts are ignored.</p>
         </aside>
       </div>
-      <FarmingPanel need={total.items} owned={owned} recipes={materials.recipes} stages={data.stages} itemName={(id) => materials.items[id]?.name ?? id} />
+      <FarmingPanel need={total.items} owned={owned} recipes={materials.recipes} stages={data.stages} itemName={(id) => materials.items[id]?.name ?? id} exp={total.exp} records={data.records} />
     </>
   )
 }

@@ -115,7 +115,7 @@ Left: skills and talents, redeploy, splash and chain attacks, other subclass tra
 - **Simulate with AI** for Minecraft farms (later).
 
 ### 6. Material calculator and resource planner (secondary goal)
-**Part A done, Part B partly.** `/arknights/resources` (no wireframe exists, so redesign it if you like). Part B has the linear programme (`src/lib/farming.ts`) with Penguin Statistics drop rates. Left: LMD and EXP farming, events and shops, which days daily stages open, priorities, and the AI explanation layer.
+**Part A done, Part B partly.** `/arknights/resources` (no wireframe exists, so redesign it if you like). Part B has the linear programme (`src/lib/farming.ts`) with Penguin Statistics drop rates. Left: LMD farming, events and shops, which days daily stages open, priorities, and the AI explanation layer.
 - Part A first (needs only the operator work in step 1): per-operator cost, shopping list, owned inventory, crafting breakdown.
 - Then Part B: sanity-based allocation with an LP solver, then the AI prioritisation and explanation layer.
 - New Resources page in the sidebar; draw a wireframe for it in the drawio file before building.
