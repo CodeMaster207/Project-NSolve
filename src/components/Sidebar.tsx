@@ -14,6 +14,7 @@ const groups: { title?: string; items: Item[] }[] = [
     items: [
       { href: "/arknights/levels", label: "Level Placement", icon: "map" },
       { href: "/arknights/characters", label: "Character Info", icon: "users" },
+      { href: "/arknights/resources", label: "Resources", icon: "cube" },
       { href: "/arknights/api", label: "API", icon: "link" },
     ],
   },
