@@ -124,7 +124,7 @@ export default function Characters() {
                 </div>
               </div>
               <label className="block text-sm font-bold">Rank (Elite)
-                <select value={cur.elite} onChange={(e) => patch({ elite: Number(e.target.value) as 0 | 1 | 2 })} className="mt-1 w-full">
+                <select value={game?.elite ?? cur.elite} onChange={(e) => patch({ elite: Number(e.target.value) as 0 | 1 | 2 })} className="mt-1 w-full">
                   {[0, 1, 2].slice(0, op?.phases.length ?? 3).map((e) => <option key={e} value={e}>Elite {e}</option>)}
                 </select>
               </label>

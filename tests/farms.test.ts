@@ -13,3 +13,8 @@ test("every point stays inside the box, however far apart", () => {
   }
   assert.deepEqual(fitPoints([[7, 7]]), [{ left: 50, top: 50 }])
 })
+
+test("points sharing X and Z do not hide each other", () => {
+  const p = fitPoints([[50, 200], [50, 200], [20, 200], [50, 200]])
+  assert.equal(new Set(p.map((q) => `${q.left},${q.top}`)).size, 4)
+})

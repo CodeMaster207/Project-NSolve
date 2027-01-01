@@ -46,3 +46,8 @@ test("every real recipe ends in materials without one", () => {
   const { raw } = craftBreakdown(data, all, {})
   for (const id of Object.keys(raw)) assert.ok(!data.recipes[id] && data.items[id], id)
 })
+
+test("a target rank below the current one costs no EXP or LMD", () => {
+  const t = goalCost(data, { id: "g", gameId: mountain, from: { ...emptyProgress(), elite: 2 }, to: { ...emptyProgress(), elite: 1, level: 50 } })
+  assert.deepEqual(t, { lmd: 0, exp: 0, items: {} })
+})

@@ -10,6 +10,8 @@ export type Placement = {
   retreat?: number
 }
 
+export const RESULTS = ["Not run", "Failed", "1 star", "2 star", "3 star - All clear"]
+
 export type Solution = {
   id: string
   name: string

@@ -43,7 +43,8 @@ export function goalCost(data: MaterialData, goal: Goal, into: Totals = { lmd: 0
   const { from, to } = goal
   const top = op.maxLevel.length - 1
   const startElite = clamp(from.elite, 0, top)
-  const endElite = Math.max(startElite, clamp(to.elite, 0, top))
+  // a target below the current rank needs no levelling at all
+  const endElite = clamp(to.elite, 0, top)
   for (let e = startElite; e <= endElite; e++) {
     const first = e === startElite ? clamp(from.level, 1, op.maxLevel[e]) : 1
     // promoting needs the previous rank at its maximum level

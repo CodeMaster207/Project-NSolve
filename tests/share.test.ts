@@ -38,5 +38,17 @@ test("drops placements outside the map and repeated characters, and rejects unkn
   const r = importSolution(file("main_00-01"), [], ids(), grids)
   assert.deepEqual(r.solution.placements.map((p) => p.row), [1])
   assert.equal(r.solution.squad.length, 1)
+  assert.equal(r.solution.placements[0].charId, r.solution.squad[0])
   assert.throws(() => importSolution(file("__proto__"), [], ids(), grids), /level/)
+})
+
+test("applies the editor's rules to a hand-edited file", () => {
+  const characters = [{ id: "a", name: "A", cls: "../x" }, { id: "b", name: "B", cls: "Guard" }, { id: "unused", name: "U" }]
+  const at = (charId: string, col: number) => ({ charId, row: 0, col, dir: "R", t: 0 })
+  const file = JSON.stringify({ app: "nsolve", version: 1, mapId: "main_00-01", characters, solution: { result: "x", placements: [at("a", 0), at("b", 0), at("b", 1)], squad: [] } })
+  const r = importSolution(file, [], ids(), { "main_00-01": ["mr"] }, (tile) => tile === "m")
+  assert.deepEqual(r.added.map((c) => [c.name, c.cls]), [["A", "Guard"], ["B", "Guard"]])
+  assert.equal(r.solution.placements.length, 1)
+  assert.deepEqual(r.solution.squad, [r.solution.placements[0].charId])
+  assert.equal(r.solution.result, "Not run")
 })

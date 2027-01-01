@@ -51,3 +51,17 @@ test("Battle Records count as EXP", () => {
   const p = planFarming({ EXP: 1000 }, { EXP: 200 }, withExp([stage("ls", 10, { card: 2 })], { card: 200 }), {})
   assert.deepEqual(p.runs.map((r) => r.runs), [2])
 })
+
+test("the runs cover everything the rounded-up crafts use", () => {
+  const recipes = { mid: { count: 1, costs: [["ore", 3]] as [string, number][] }, top: { count: 1, costs: [["mid", 2], ["dust", 5]] as [string, number][] } }
+  const stages = [stage("o", 10, { ore: 0.7 }), stage("d", 10, { dust: 1.3 }), stage("m", 500, { mid: 1 })]
+  const p = planFarming({ top: 3, mid: 1 }, {}, stages, recipes)
+  const got: Record<string, number> = {}
+  for (const r of p.runs) for (const [i, rate] of Object.entries(stages.find((s) => s.id === r.id)!.drops)) got[i] = (got[i] ?? 0) + rate! * r.runs
+  for (const [id, n] of Object.entries(p.crafts)) {
+    got[id] = (got[id] ?? 0) + n
+    for (const [c, k] of recipes[id as "mid" | "top"].costs) got[c] = (got[c] ?? 0) - k * n
+  }
+  assert.ok(got.top >= 3 && got.mid >= 1 && got.ore >= -1e-9 && got.dust >= -1e-9, JSON.stringify(got))
+  assert.deepEqual(p.unavailable, [])
+})

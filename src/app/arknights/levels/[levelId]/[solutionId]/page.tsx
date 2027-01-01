@@ -17,9 +17,8 @@ import { statsAt } from "@/lib/stats"
 import { seedCharacters } from "@/lib/seed"
 import { mapDuration } from "@/lib/sim"
 import { fmtTime, uid, useStore } from "@/lib/store"
-import type { Character, Placement, Solution, SolutionStore } from "@/lib/types"
+import { RESULTS, type Character, type Placement, type Solution, type SolutionStore } from "@/lib/types"
 
-const RESULTS = ["Not run", "Failed", "1 star", "2 star", "3 star - All clear"]
 const DIRS = ["R", "D", "L", "U"] as const
 const SQUAD_SIZE = 12
 const pill = (on: boolean) => `rounded-lg border-2 px-3 py-1 text-sm font-bold ${on ? "border-ash-900 bg-ash-900 text-white" : "border-ash-300 bg-white text-ash-700"}`
@@ -55,7 +54,7 @@ export default function LevelEdit() {
     return { result: simulate(map, units, { record: true }), ids: new Set(units.map((u) => u.id)), units }
   }, [map, placements, characters])
   // Blocked enemies take longer to arrive than unopposed ones.
-  const duration = useMemo(() => (map ? Math.ceil(Math.max(mapDuration(map), sim?.result.time ?? 0)) : 0), [map, sim])
+  const duration = useMemo(() => (map ? Math.ceil(Math.max(mapDuration(map), sim?.result.end ?? 0)) : 0), [map, sim])
   const byId = (id: string) => characters.find((c) => c.id === id)
 
   // playback loop
@@ -99,7 +98,10 @@ export default function LevelEdit() {
     else patch({ squad: [...sol.squad, id] })
   }
 
-  const gone = (p: Placement, at: number) => p.retreat !== undefined && p.retreat <= at
+  const retreated = (p: Placement, at: number) => p.retreat !== undefined && p.retreat <= at
+  const defeated = (p: Placement, at: number) => !!outcome?.events.some((e) => e.type === "down" && e.unit === p.id && e.t <= at)
+  /** Off the map at that time, so its tile is free again. */
+  const gone = (p: Placement, at: number) => retreated(p, at) || defeated(p, at)
   const placed = (r: number, c: number) => sol.placements.find((p) => p.row === r && p.col === c && p.t <= t && !gone(p, t))
   const pickedChar = picked ? byId(picked) : null
 
@@ -111,10 +113,10 @@ export default function LevelEdit() {
     if (!"mra".includes(tile)) return setMsg("You can't deploy on that tile.")
     const position = getOperator(ch.gameId)?.position
     if (!canDeploy(tile, ch.cls, position)) return setMsg(`${ch.name} can only deploy on ${deployHint(ch.cls, position)}.`)
-    if (sol!.placements.some((p) => p.row === r && p.col === c && p.charId !== charId && !gone(p, Math.round(t)))) return setMsg("Another character is already deployed there.")
+    if (sol!.placements.some((p) => p.row === r && p.col === c && p.charId !== charId && !gone(p, Math.floor(t)))) return setMsg("Another character is already deployed there.")
     const inSquad = sol!.squad.includes(charId)
     if (!inSquad && sol!.squad.length >= SQUAD_SIZE) return setMsg(`A squad holds ${SQUAD_SIZE} characters.`)
-    const np: Placement = { id: uid(), charId, row: r, col: c, dir: "R", t: Math.round(t) }
+    const np: Placement = { id: uid(), charId, row: r, col: c, dir: "R", t: Math.floor(t) }
     patch({ squad: inSquad ? sol!.squad : [...sol!.squad, charId], placements: [...sol!.placements.filter((p) => p.charId !== charId), np] })
     setMsg(`${ch.name} deployed at ${fmtTime(np.t)}.`)
   }
@@ -152,7 +154,8 @@ export default function LevelEdit() {
   }
 
   const board: BoardPlacement[] = sol.placements
-    .filter((p) => p.t <= t && !gone(p, t))
+    // a defeated character stays, faded, until someone else takes the tile
+    .filter((p) => p.t <= t && !retreated(p, t) && !(defeated(p, t) && placed(p.row, p.col)))
     .map((p) => ({ ...unitState(p), id: p.id, label: (byId(p.charId)?.name ?? "?").replace(/^Example /, "").slice(0, 2), name: byId(p.charId)?.name ?? "Unknown", cls: byId(p.charId)?.cls, gameId: byId(p.charId)?.gameId, rarity: byId(p.charId)?.rarity, row: p.row, col: p.col, dir: p.dir, selected: p.charId === picked }))
 
   const tintChar = dragId ? byId(dragId) : pickedChar
@@ -171,8 +174,13 @@ export default function LevelEdit() {
 
   // A unit waiting for DP arrives later than planned, and one that never arrives cannot retreat.
   const onMapAt = (p: Placement) => (sim?.ids.has(p.id) ? (sim.result.deployedAt[p.id] ?? Infinity) : p.t)
-  const setRetreat = (id: string, retreat: number | undefined) =>
+  const setRetreat = (id: string, retreat: number | undefined) => {
+    const me = sol.placements.find((p) => p.id === id)!
+    if (retreat === undefined && sol.placements.some((p) => p.id !== id && p.row === me.row && p.col === me.col && p.t > me.t)) {
+      return setMsg("Someone else uses that tile later. Remove them before cancelling the retreat.")
+    }
     patch({ placements: sol.placements.map((p) => (p.id === id ? { ...p, retreat } : p)) })
+  }
   const unitName = (id: string) => byId(sol.placements.find((p) => p.id === id)?.charId ?? "")?.name ?? "Unknown"
 
   const candidates = characters.filter((c) => (pool === "all" || c.owned) && c.name.toLowerCase().includes(q.toLowerCase()))
@@ -245,7 +253,7 @@ export default function LevelEdit() {
               <p className="text-ash-700">Life lost {outcome.lifeLost}, defeated {outcome.kills} of {map.spawns.length} enemies, decided at {fmtTime(outcome.time)}.
                 {outcome.downed.length > 0 && ` Operators defeated: ${outcome.downed.length}.`}</p>
               <p className="text-ash-700">At the playhead: DP {frame.dp}, life {frame.life}.</p>
-              {sol.placements.length > sim!.ids.size && <p className="font-bold text-ember-600">Hand-added characters have no game stats, so they are left out of the simulation.</p>}
+              {sol.placements.length > sim!.ids.size && <p className="font-bold text-ember-600">Characters without game stats (added by hand, or since deleted) are left out of the simulation.</p>}
               {sim!.units.length > 0 && (
                 <details className="mt-1">
                   <summary className="cursor-pointer font-bold">What each character did</summary>
@@ -311,7 +319,7 @@ export default function LevelEdit() {
                   </button>
                   {p && (p.retreat !== undefined
                     ? <button type="button" onClick={() => setRetreat(p.id, undefined)} title="Cancel the retreat" className="mr-3 text-ash-500">Retreats {fmtTime(p.retreat)} ×</button>
-                    : t > onMapAt(p) && <button type="button" onClick={() => setRetreat(p.id, Math.max(Math.round(t), Math.floor(onMapAt(p)) + 1))} className="mr-3 text-ash-700">Retreat at {fmtTime(t)}</button>)}
+                    : t > onMapAt(p) && !defeated(p, t) && <button type="button" onClick={() => setRetreat(p.id, Math.max(Math.round(t), Math.floor(onMapAt(p)) + 1))} className="mr-3 text-ash-700">Retreat at {fmtTime(t)}</button>)}
                   <button type="button" onClick={() => toggleSquad(id)} aria-label="Remove from squad" className="text-ember-600">Remove</button>
                 </li>
               )

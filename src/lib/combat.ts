@@ -56,6 +56,8 @@ export type SimResult = {
   lifeLost: number
   /** Seconds until the level was decided. */
   time: number
+  /** Where the recording stops. Later than `time` if it plays on after a defeat. */
+  end: number
   dpLeft: number
   kills: number
   leaked: number
@@ -105,6 +107,13 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
   const spawnedAt: number[] = []
   // A stalemate (nobody can die) would never end, so give up eventually.
   const limit = Math.max(0, ...map.spawns.map((s, i) => s.t + travelTime(map, i))) + 600
+
+  // The outcome at the moment of defeat, if the recording then plays on.
+  let defeat: Pick<SimResult, "time" | "dpLeft" | "kills" | "leaked" | "downed" | "totals"> | undefined
+  const outcome = () => ({
+    time: t, dpLeft: dp, kills, leaked, downed: [...downed],
+    totals: Object.fromEntries(Object.entries(totals).map(([id, v]) => [id, { ...v }])),
+  })
 
   for (let tick = 0; ; tick++) {
     t = tick * TICK
@@ -257,7 +266,9 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
       units.splice(k, 1)
     }
 
-    const done = life <= 0 || (nextSpawn >= map.spawns.length && enemies.length === 0) || t >= limit
+    if (life <= 0) defeat ??= outcome()
+    // the solver stops at defeat; a recording carries on so every enemy can be watched
+    const done = (defeat !== undefined && !opts.record) || (nextSpawn >= map.spawns.length && enemies.length === 0) || t >= limit
     if (opts.record && (done || tick % FRAME_EVERY === 0)) {
       frames.push({
         t, dp, life: Math.max(0, life),
@@ -269,7 +280,7 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
   }
 
   const cleared = life > 0 && nextSpawn >= map.spawns.length && enemies.length === 0
-  return { cleared, life: Math.max(0, life), lifeLost: map.life - Math.max(0, life), time: t, dpLeft: dp, kills, leaked, downed, deployedAt, spawnedAt, events, totals, frames }
+  return { cleared, life: Math.max(0, life), lifeLost: map.life - Math.max(0, life), ...(defeat ?? outcome()), end: t, deployedAt, spawnedAt, events, frames }
 }
 
 /** How the game would star this run (challenge mode is not considered). */

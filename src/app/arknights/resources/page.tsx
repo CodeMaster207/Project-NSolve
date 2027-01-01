@@ -30,6 +30,9 @@ function Pick({ label, value, options, onChange }: { label: string; value: numbe
 
 function ProgressRow({ title, gameId, value, onChange }: { title: string; gameId: string; value: Progress; onChange: (p: Progress) => void }) {
   const op = materials.operators[gameId]
+  // saved data can name a rank this operator does not have
+  const elite = Math.min(value.elite, op.maxLevel.length - 1)
+  value = { ...value, elite, level: Math.min(value.level, op.maxLevel[elite]) }
   const set = (p: Partial<Progress>) => onChange({ ...value, ...p })
   const setAt = (key: "mastery" | "modules", i: number, v: number, length: number) =>
     set({ [key]: range(0, length - 1).map((k) => (k === i ? v : (value[key][k] ?? 0))) })
@@ -70,7 +73,9 @@ export default function Resources() {
   function addGoal(gameId: string) {
     // start from what the Character Info page already says about this operator
     const ch = characters.find((c) => c.gameId === gameId && c.owned)
-    const from = { ...emptyProgress(), ...(ch && { elite: ch.elite, level: Math.min(ch.level, materials.operators[gameId].maxLevel[ch.elite] ?? 1) }) }
+    const caps = materials.operators[gameId].maxLevel
+    const elite = Math.min(ch?.elite ?? 0, caps.length - 1)
+    const from = { ...emptyProgress(), elite, level: Math.min(ch?.level ?? 1, caps[elite]) }
     setGoals((g) => [...g, { id: uid(), gameId, from, to: from }])
     setQ("")
   }

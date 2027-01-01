@@ -19,6 +19,7 @@ export function SolverPanel({ map, characters, onUse }: { map: GameMap; characte
   const [progress, setProgress] = useState<Progress | null>(null)
   const [running, setRunning] = useState(false)
   const [thorough, setThorough] = useState(false)
+  const [failed, setFailed] = useState(false)
   const worker = useRef<Worker>(undefined)
 
   const roster: Candidate[] = characters.flatMap((c) => {
@@ -37,6 +38,7 @@ export function SolverPanel({ map, characters, onUse }: { map: GameMap; characte
   function start() {
     worker.current?.terminate()
     setProgress(null)
+    setFailed(false)
     setRunning(true)
     const w = new Worker(new URL("../lib/solver.worker.ts", import.meta.url), { type: "module" })
     worker.current = w
@@ -44,7 +46,10 @@ export function SolverPanel({ map, characters, onUse }: { map: GameMap; characte
       setProgress(e.data)
       if (e.data.done) stop()
     }
-    w.onerror = stop
+    w.onerror = () => {
+      stop()
+      setFailed(true)
+    }
     w.postMessage({ map, roster, iterations: thorough ? 10000 : 1500 } satisfies SolveRequest)
   }
 
@@ -65,6 +70,7 @@ export function SolverPanel({ map, characters, onUse }: { map: GameMap; characte
             : `Tries placements of your ${roster.length} owned characters in the simulator. Runs in your browser, no AI.`}
         </p>
       </div>
+      {failed && <p className="mt-2 font-bold text-ember-600" role="alert">The search stopped because of an error. Reload the page and try again.</p>}
       {progress && (
         <div className="mt-3" role="status">
           <p className="font-extrabold">

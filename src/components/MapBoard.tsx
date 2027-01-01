@@ -46,9 +46,9 @@ export function MapLegend() {
 
 /** One image drawn over a fallback shape: if the image fails, the shape still shows. */
 function Pic({ href, x, y, size, round = false }: { href: string; x: number; y: number; size: number; round?: boolean }) {
-  const [failed, setFailed] = useState(false)
-  if (failed) return null
-  return <image href={href} x={x} y={y} width={size} height={size} onError={() => setFailed(true)} style={round ? { clipPath: "circle(50%)" } : undefined} />
+  const [failedHref, setFailedHref] = useState<string>()
+  if (failedHref === href) return null
+  return <image href={href} x={x} y={y} width={size} height={size} onError={() => setFailedHref(href)} style={round ? { clipPath: "circle(50%)" } : undefined} />
 }
 
 function HpBar({ x, y, width, hp, color }: { x: number; y: number; width: number; hp: number; color: string }) {

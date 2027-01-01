@@ -77,15 +77,31 @@ export function planFarming(
   const c = [...stages.map((s) => s.ap), ...crafted.map(() => 1e-4), ...stuck.map(() => 1e6)]
   const x = simplexPrices(A, c, b)
 
+  const times = crafted.map((_, k) => Math.ceil(x[stages.length + k] - 1e-6))
+  // Whole crafts use a little more than the fractions did, so work out the runs
+  // again for what these crafts really need.
+  const short = () => items.map((_, n) => b[n] - crafted.reduce((a, _r, k) => a + times[k] * A[stages.length + k][n], 0))
+  const dropped = new Set(stages.flatMap((s) => Object.keys(s.drops)))
+  // something that only crafting gives may now need another craft, and so on down
+  for (let pass = 0; pass <= crafted.length; pass++) {
+    const left = short()
+    const k = crafted.findIndex(([id, r]) => !dropped.has(id) && left[items.indexOf(id)] > 1e-6 && r.costs.every(([c]) => can.has(c)))
+    if (k < 0) break
+    times[k] += Math.ceil(left[items.indexOf(crafted[k][0])] / crafted[k][1].count - 1e-6)
+  }
+  const missing = items.filter((i) => !dropped.has(i))
+  const y = simplexPrices(
+    [...stages.map((_, k) => A[k]), ...missing.map((id) => items.map((i) => (i === id ? 1 : 0)))],
+    [...stages.map((s) => s.ap), ...missing.map(() => 1e6)],
+    short(),
+  )
+
   const runs = stages
-    .map((s, k) => ({ id: s.id, code: s.code, runs: Math.ceil(x[k] - 1e-6), ap: s.ap }))
+    .map((s, k) => ({ id: s.id, code: s.code, runs: Math.ceil(y[k] - 1e-6), ap: s.ap }))
     .filter((r) => r.runs > 0)
     .sort((p, q) => q.runs * q.ap - p.runs * p.ap)
-  const crafts = Object.fromEntries(crafted.flatMap(([id], k) => {
-    const times = Math.ceil(x[stages.length + k] - 1e-6)
-    return times > 0 ? [[id, times]] : []
-  }))
-  const unavailable = stuck.filter((_, k) => x[stages.length + crafted.length + k] > 1e-6)
+  const crafts = Object.fromEntries(crafted.flatMap(([id], k) => (times[k] > 0 ? [[id, times[k]]] : [])))
+  const unavailable = missing.filter((_, k) => y[stages.length + k] > 1e-6)
   return { sanity: runs.reduce((a, r) => a + r.runs * r.ap, 0), runs, crafts, unavailable }
 }
 

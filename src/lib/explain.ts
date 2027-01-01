@@ -17,7 +17,7 @@ export function explain(result: SimResult, units: Unit[], name: (unit: Unit) => 
     if (tot.healed) did.push(`healed ${Math.round(tot.healed)} HP`)
     const end = result.downed.includes(u.id)
       ? " Was defeated."
-      : result.events.some((e) => e.type === "retreat" && e.unit === u.id) ? " Was retreated." : ""
+      : result.events.some((e) => e.type === "retreat" && e.unit === u.id && e.t <= result.time) ? " Was retreated." : ""
     return `${who} ${did.length ? did.join(", ") : "never had anything to do"}.${end}`
   })
 }

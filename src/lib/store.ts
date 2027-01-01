@@ -41,4 +41,4 @@ export function useStore<T>(key: string, seed: T) {
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 9)
-export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`
+export { fmtTime } from "./time.ts"

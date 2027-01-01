@@ -5,7 +5,8 @@ import { useState } from "react"
 import { Icon } from "@/components/Icon"
 import { MapBoard, MapLegend } from "@/components/MapBoard"
 import { Badge, PageTitle, btnDanger, btnGhost, btnPrimary, card } from "@/components/ui"
-import { gameMaps } from "@/lib/maps"
+import { canDeploy, gameMaps } from "@/lib/maps"
+import { getOperator } from "@/lib/operators"
 import { seedCharacters } from "@/lib/seed"
 import { exportSolution, importSolution } from "@/lib/share"
 import { simulate } from "@/lib/combat"
@@ -77,7 +78,7 @@ export default function LevelSelection() {
 
   async function upload(file: File) {
     try {
-      const r = importSolution(await file.text(), characters, uid, Object.fromEntries(gameMaps.map((m) => [m.id, m.grid])))
+      const r = importSolution(await file.text(), characters, uid, Object.fromEntries(gameMaps.map((m) => [m.id, m.grid])), (tile, c) => canDeploy(tile, c.cls, getOperator(c.gameId)?.position))
       const target = gameMaps.find((m) => m.id === r.mapId)!
       if (r.added.length) setCharacters((all) => [...all, ...r.added])
       setStore((p) => ({ ...p, [target.id]: [...(p[target.id] ?? []), r.solution] }))

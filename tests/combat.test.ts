@@ -122,3 +122,14 @@ test("a unit that attacks all blocked enemies hits each of them", () => {
   assert.equal(both.kills, 2)
   assert.ok(both.time < one.time)
 })
+
+test("a recording plays on after defeat without changing the outcome", () => {
+  const map = corridor({ life: 1 }, 4)
+  const quick = simulate(map, [])
+  const full = simulate(map, [], { record: true })
+  assert.equal(full.time, quick.time)
+  assert.equal(full.leaked, 1)
+  assert.equal(full.spawnedAt.length, 4)
+  assert.ok(full.end > full.time)
+  assert.equal(full.frames.at(-1)!.life, 0)
+})
