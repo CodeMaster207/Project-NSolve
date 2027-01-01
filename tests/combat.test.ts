@@ -105,3 +105,11 @@ test("totals record what each unit did", () => {
   const r = simulate(corridor(), [guard()])
   assert.deepEqual(r.totals.g, { kills: 1, damage: 300, healed: 0, blocked: 1 })
 })
+
+test("a wave waits until the previous one is cleared", () => {
+  const map = corridor({ waves: [{ pre: 0, start: 0 }, { pre: 2, start: 3 }], spawns: [{ t: 1, e: 0, r: 0, w: 0 }, { t: 3, e: 0, r: 0, w: 1 }] })
+  const r = simulate(map, [])
+  // the first enemy walks 5 tiles and leaks at about 6s; the second appears 2s later
+  assert.ok(Math.abs(r.spawnedAt[1] - 8) < 0.1, String(r.spawnedAt[1]))
+  assert.equal(r.leaked, 2)
+})

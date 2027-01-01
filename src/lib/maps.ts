@@ -38,7 +38,10 @@ export type GameMap = {
   enemies: Enemy[]
   /** Only routes that some enemy uses are filled in; the rest are null. */
   routes: ({ flying: boolean; path: [number, number][]; waits: [number, number][] } | null)[]
-  spawns: { t: number; e: number; r: number }[]
+  /** `pre` is the delay after the previous wave is cleared; `start` the earliest time. */
+  waves?: { pre: number; start: number }[]
+  /** In order of wave, then time. `t` is the earliest time the enemy can appear. */
+  spawns: { t: number; e: number; r: number; w?: number }[]
 }
 
 export const mapSource: string = data.source

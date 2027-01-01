@@ -4,7 +4,13 @@
 import { writeFileSync } from "node:fs"
 
 const BASE = "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData_YoStar/main/en_US/gamedata"
-const STAGES = ["main_00-01", "main_00-02", "main_01-07"]
+// Only levels whose mechanics the app handles. Left out for now: fences, operators or
+// cards placed by the stage, teleports, and "wait until fragment time" checkpoints.
+const STAGES = [
+  "main_00-01", "main_00-02", "main_00-04", "main_00-05", "main_00-06", "main_00-08", "main_00-09", "main_00-10",
+  "main_01-01", "main_01-04", "main_01-05", "main_01-07", "main_01-09", "main_01-10",
+]
+const CHECKPOINTS = ["MOVE", "WAIT_FOR_SECONDS"]
 
 const get = async (p) => {
   const r = await fetch(`${BASE}/${p}`)
@@ -96,25 +102,45 @@ for (const id of STAGES) {
     }
     stops.push(end)
     const flying = r.motionMode === "FLY"
-    let path = []
-    if (flying) path = stops
-    else for (let i = 0; i + 1 < stops.length; i++) path.push(...bfs(stops[i], stops[i + 1]).slice(i ? 1 : 0))
-    // waits are stored against the path index of the stop they follow
-    const stopIdx = stops.map((s) => path.findIndex((p) => p[0] === s[0] && p[1] === s[1]))
-    return { flying, path, waits: waits.map(([si, t]) => [Math.max(0, stopIdx[si]), t]), used: r.motionMode !== "E_NUM" }
+    // remember where each stop lands in the path, since a route can cross a tile twice
+    const path = [stops[0]], stopIdx = [0]
+    for (let i = 0; i + 1 < stops.length; i++) {
+      path.push(...(flying ? [stops[i + 1]] : bfs(stops[i], stops[i + 1]).slice(1)))
+      stopIdx.push(path.length - 1)
+    }
+    return { flying, path, waits: waits.map(([si, t]) => [stopIdx[si], t]), used: r.motionMode !== "E_NUM" }
   })
 
   const enemies = lvl.enemyDbRefs.map((ref) => ({ id: ref.id, ...enemyInfo(ref) }))
   const enemyIdx = Object.fromEntries(enemies.map((e, i) => [e.id, i]))
-  const spawns = []
+  // Fragments run one after another: the next one's delay starts after the last spawn.
+  // A wave also waits for the previous wave's enemies to be gone, so its time here is
+  // the earliest possible one and the simulator works out the real one.
+  const spawns = [], waves = []
+  let clock = 0
   for (const w of lvl.waves) {
-    let base = w.preDelay
+    const pre = w.preDelay + (waves.length ? lvl.waves[waves.length - 1].postDelay : 0)
+    let time = clock + pre
+    const wave = waves.length
+    waves.push({ pre: +pre.toFixed(2), start: +time.toFixed(2) })
     for (const f of w.fragments) {
-      base += f.preDelay
+      time += f.preDelay
+      let end = time
       for (const a of f.actions) {
         if (a.actionType !== "SPAWN" || !routes[a.routeIndex]?.used) continue
-        for (let i = 0; i < a.count; i++) spawns.push({ t: +(base + a.preDelay + i * a.interval).toFixed(2), e: enemyIdx[a.key], r: a.routeIndex })
+        for (let i = 0; i < a.count; i++) {
+          const at = time + a.preDelay + i * a.interval
+          end = Math.max(end, at)
+          spawns.push({ t: +at.toFixed(2), e: enemyIdx[a.key], r: a.routeIndex, w: wave })
+        }
       }
+      time = end
+    }
+    clock = time
+  }
+  for (const i of new Set(spawns.map((s) => s.r))) {
+    for (const cp of lvl.routes[i].checkpoints ?? []) {
+      if (!CHECKPOINTS.includes(cp.type)) throw new Error(`${id}: route ${i} needs ${cp.type}, which is not supported`)
     }
   }
   spawns.sort((x, y) => x.t - y.t)
@@ -127,6 +153,7 @@ for (const id of STAGES) {
     life: lvl.options.maxLifePoint, cost: lvl.options.initialCost, maxCost: lvl.options.maxCost, costTime: lvl.options.costIncreaseTime, limit: lvl.options.characterLimit,
     enemies,
     routes: routes.map((r, i) => (usedRoutes.has(i) ? { flying: r.flying, path: r.path, waits: r.waits } : null)),
+    waves,
     spawns,
   })
   console.log(id, maps.at(-1).code, maps.at(-1).name, `${W}x${H}`, "spawns", spawns.length, "routes used", usedRoutes.size, "flying", routes.filter((r, i) => usedRoutes.has(i) && r.flying).length, "waits", routes.filter((r, i) => usedRoutes.has(i) && r.waits.length).length)

@@ -125,7 +125,7 @@ export default function LevelSelection() {
         <aside className={`${card} p-5`}>
           <h2 className="mb-1 font-extrabold">{map.code} {map.name}</h2>
           <p className="mb-3 text-sm text-ash-500">{solution ? `Solution preview: ${solution.name}` : "Map preview"} · {map.limit} deployments · {map.life} life points</p>
-          <MapBoard map={map} showEnemies={false} showRoutes />
+          <MapBoard key={map.id} map={map} showEnemies={false} showRoutes />
           <div className="mt-2"><MapLegend /></div>
           <p className="mt-1 text-xs text-ash-500">Dashed red lines are enemy routes.</p>
 

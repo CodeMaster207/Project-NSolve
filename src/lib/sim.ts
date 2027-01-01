@@ -33,7 +33,7 @@ export function enemyAt(m: GameMap, spawnIdx: number, t: number): [number, numbe
   let left = t - s.t
   const { path } = route
   for (let i = 0; i + 1 < path.length; i++) {
-    const wait = route.waits.find(([idx]) => idx === i)?.[1] ?? 0
+    const wait = route.waits.reduce((a, [idx, w]) => (idx === i ? a + w : a), 0)
     if (left < wait) return path[i]
     left -= wait
     const len = Math.hypot(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1])

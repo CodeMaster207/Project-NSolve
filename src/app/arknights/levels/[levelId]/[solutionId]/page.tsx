@@ -229,7 +229,7 @@ export default function LevelEdit() {
                 <h3 className="mb-1 font-extrabold">Enemy waves ({map.spawns.length})</h3>
                 <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
                   {map.spawns.map((s, i) => (
-                    <li key={i} className={`rounded-lg px-3 py-1 ${s.t <= t ? "bg-ember-100" : "bg-ash-50"}`}><b>{fmtTime(s.t)}</b> {map.enemies[s.e].name}{map.enemies[s.e].flying ? " (flying)" : ""}</li>
+                    <li key={i} className={`rounded-lg px-3 py-1 ${(outcome?.spawnedAt[i] ?? s.t) <= t ? "bg-ember-100" : "bg-ash-50"}`}><b>{fmtTime(outcome?.spawnedAt[i] ?? s.t)}</b> {map.enemies[s.e].name}{map.enemies[s.e].flying ? " (flying)" : ""}</li>
                   ))}
                 </ul>
               </div>

@@ -60,6 +60,8 @@ export type SimResult = {
   downed: string[]
   /** When each unit actually got onto the map, by placement id. */
   deployedAt: Record<string, number>
+  /** When each enemy actually appeared, by spawn index. */
+  spawnedAt: number[]
   events: SimEvent[]
   totals: Record<string, UnitTotals>
   frames: Frame[]
@@ -95,6 +97,9 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
   const events: SimEvent[] = []
   const totals: Record<string, UnitTotals> = {}
   let dp = map.cost, dpTimer = 0, life = map.life, kills = 0, leaked = 0, nextSpawn = 0, order = 0, t = 0
+  // The running wave, and how much later than its earliest time it started.
+  let wave = 0, delay = 0, waveDue = true
+  const spawnedAt: number[] = []
   // A stalemate (nobody can die) would never end, so give up eventually.
   const limit = Math.max(0, ...map.spawns.map((s, i) => s.t + travelTime(map, i))) + 600
 
@@ -132,8 +137,20 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
       pending.splice(k--, 1)
     }
 
-    while (nextSpawn < map.spawns.length && map.spawns[nextSpawn].t <= t + EPS) {
+    // a new wave only starts once the previous one has been dealt with
+    const upcoming = map.spawns[nextSpawn]
+    if (upcoming && (upcoming.w ?? 0) > wave) {
+      if (enemies.length === 0) {
+        wave = upcoming.w!
+        const { pre, start } = map.waves![wave]
+        delay = Math.max(0, t + pre - start)
+      }
+      waveDue = (upcoming.w ?? 0) === wave
+    } else waveDue = true
+
+    while (waveDue && nextSpawn < map.spawns.length && (map.spawns[nextSpawn].w ?? 0) === wave && map.spawns[nextSpawn].t + delay <= t + EPS) {
       const i = nextSpawn++
+      spawnedAt[i] = t
       const start = enemyAt(map, i, map.spawns[i].t)
       if (!start) continue
       enemies.push({ i, walked: 0, total: travelTime(map, i), row: start[0], col: start[1], hp: map.enemies[map.spawns[i].e].hp, cooldown: 0, blocker: null })
@@ -210,7 +227,7 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
     for (const en of enemies) {
       const info = map.enemies[map.spawns[en.i].e]
       en.cooldown = Math.max(0, en.cooldown - TICK)
-      if (en.cooldown > EPS || info.atk <= 0) continue
+      if (en.cooldown > EPS || info.atk <= 0 || info.applyWay === "NONE") continue
       let target = en.blocker && en.blocker.hp > 0 ? en.blocker : undefined
       if (!target && info.range > 0) {
         // ranged enemies go for the most recently deployed operator they can reach
@@ -243,7 +260,7 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
   }
 
   const cleared = life > 0 && nextSpawn >= map.spawns.length && enemies.length === 0
-  return { cleared, life: Math.max(0, life), lifeLost: map.life - Math.max(0, life), time: t, dpLeft: dp, kills, leaked, downed, deployedAt, events, totals, frames }
+  return { cleared, life: Math.max(0, life), lifeLost: map.life - Math.max(0, life), time: t, dpLeft: dp, kills, leaked, downed, deployedAt, spawnedAt, events, totals, frames }
 }
 
 /** How the game would star this run (challenge mode is not considered). */
