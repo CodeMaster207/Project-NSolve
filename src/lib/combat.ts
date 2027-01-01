@@ -1,0 +1,225 @@
+// The combat simulator: pure, deterministic, no UI. The solver and the edit page
+// both ask it whether a plan clears a level.
+//
+// Modelled: DP and deployment limit, blocking, operator and enemy attacks,
+// physical/arts damage, healing, life points.
+// Not modelled yet: skills, talents, trust, retreat/redeploy, splash or multiple
+// targets, attack wind-up, enemy arts damage. Treat results as estimates.
+
+import type { GameMap } from "./maps.ts"
+import { enemyAt, travelTime } from "./sim.ts"
+import type { Operator, Stats } from "./stats.ts"
+import type { Placement } from "./types.ts"
+
+export type Dir = Placement["dir"]
+
+export type Unit = {
+  /** Placement id. */
+  id: string
+  row: number
+  col: number
+  dir: Dir
+  /** Earliest time to deploy. The unit waits longer if there is not enough DP. */
+  t: number
+  position: Operator["position"]
+  attack: Operator["attack"]
+  range: [number, number][]
+  stats: Stats
+}
+
+export type Frame = {
+  t: number
+  dp: number
+  life: number
+  /** Enemies on the map: spawn index, tile position and remaining HP (0 to 1). */
+  enemies: { i: number; row: number; col: number; hp: number }[]
+  /** Deployed units that are still standing. */
+  units: { id: string; hp: number }[]
+}
+
+export type SimResult = {
+  cleared: boolean
+  life: number
+  lifeLost: number
+  /** Seconds until the level was decided. */
+  time: number
+  dpLeft: number
+  kills: number
+  leaked: number
+  /** Placement ids of units that were defeated. */
+  downed: string[]
+  /** When each unit actually got onto the map, by placement id. */
+  deployedAt: Record<string, number>
+  frames: Frame[]
+}
+
+const TICK = 1 / 30
+const FRAME_EVERY = 3 // ticks, so 10 frames a second
+const EPS = 1e-9
+
+/** Range offsets are for facing right; turn them to the unit's direction. */
+export function rotate([r, c]: [number, number], dir: Dir): [number, number] {
+  if (dir === "D") return [c, 0 - r]
+  if (dir === "L") return [0 - r, 0 - c]
+  if (dir === "U") return [0 - c, r]
+  return [r, c]
+}
+
+export function damage(atk: number, type: "physical" | "arts", def: number, res: number) {
+  const dealt = type === "arts" ? atk * (1 - res / 100) : atk - def
+  return Math.max(dealt, atk * 0.05) // the game always lets 5% through
+}
+
+type LiveUnit = Unit & { hp: number; cooldown: number; tiles: Set<string>; order: number }
+type LiveEnemy = { i: number; walked: number; total: number; row: number; col: number; hp: number; cooldown: number; blocker: LiveUnit | null }
+
+export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } = {}): SimResult {
+  const pending = [...plan].sort((a, b) => a.t - b.t)
+  const units: LiveUnit[] = []
+  let enemies: LiveEnemy[] = []
+  const frames: Frame[] = []
+  const downed: string[] = []
+  const deployedAt: Record<string, number> = {}
+  let dp = map.cost, dpTimer = 0, life = map.life, kills = 0, leaked = 0, nextSpawn = 0, order = 0, t = 0
+  // A stalemate (nobody can die) would never end, so give up eventually.
+  const limit = Math.max(0, ...map.spawns.map((s, i) => s.t + travelTime(map, i))) + 600
+
+  for (let tick = 0; ; tick++) {
+    t = tick * TICK
+
+    dpTimer += tick ? TICK : 0
+    while (dpTimer >= map.costTime - EPS) {
+      dpTimer -= map.costTime
+      dp = Math.min(map.maxCost, dp + 1)
+    }
+
+    for (let k = 0; k < pending.length; k++) {
+      const p = pending[k]
+      if (p.t > t + EPS || p.stats.cost > dp || units.length >= map.limit) continue
+      if (units.some((u) => u.row === p.row && u.col === p.col)) continue
+      dp -= p.stats.cost
+      deployedAt[p.id] = t
+      const tiles = new Set(p.range.map((o) => rotate(o, p.dir)).map(([r, c]) => `${p.row + r},${p.col + c}`))
+      units.push({ ...p, hp: p.stats.hp, cooldown: 0, tiles, order: order++ })
+      pending.splice(k--, 1)
+    }
+
+    while (nextSpawn < map.spawns.length && map.spawns[nextSpawn].t <= t + EPS) {
+      const i = nextSpawn++
+      const start = enemyAt(map, i, map.spawns[i].t)
+      if (!start) continue
+      enemies.push({ i, walked: 0, total: travelTime(map, i), row: start[0], col: start[1], hp: map.enemies[map.spawns[i].e].hp, cooldown: 0, blocker: null })
+    }
+
+    // move, block, leak
+    enemies = enemies.filter((en) => {
+      if (en.blocker) return true
+      const info = map.enemies[map.spawns[en.i].e]
+      if (!info.flying) {
+        const blocker = units.find(
+          (u) => "ma".includes(map.grid[u.row][u.col]) && Math.hypot(u.row - en.row, u.col - en.col) <= 0.5 &&
+            enemies.filter((o) => o.blocker === u).length < u.stats.block,
+        )
+        if (blocker) {
+          en.blocker = blocker
+          return true
+        }
+      }
+      en.walked += TICK
+      const pos = enemyAt(map, en.i, map.spawns[en.i].t + en.walked)
+      if (!pos) {
+        leaked++
+        life -= info.lifeCost
+        return false
+      }
+      en.row = pos[0]
+      en.col = pos[1]
+      return true
+    })
+
+    // operators attack or heal
+    for (const u of units) {
+      u.cooldown = Math.max(0, u.cooldown - TICK)
+      if (u.cooldown > EPS || u.attack === "none") continue
+      if (u.attack === "heal") {
+        const hurt = units
+          .filter((o) => o.hp > 0 && o.hp < o.stats.hp && u.tiles.has(`${o.row},${o.col}`))
+          .sort((a, b) => a.hp / a.stats.hp - b.hp / b.stats.hp)[0]
+        if (!hurt) continue
+        hurt.hp = Math.min(hurt.stats.hp, hurt.hp + u.stats.atk)
+      } else {
+        let target: LiveEnemy | undefined
+        let best = Infinity
+        for (const en of enemies) {
+          if (en.hp <= 0) continue
+          const flying = map.enemies[map.spawns[en.i].e].flying
+          if (flying && u.position === "melee") continue
+          if (en.blocker !== u && !u.tiles.has(`${Math.round(en.row)},${Math.round(en.col)}`)) continue
+          // own blocked enemies first, then whoever is closest to the base
+          const score = en.blocker === u ? -1 : en.total - en.walked
+          if (score < best) { best = score; target = en }
+        }
+        if (!target) continue
+        const info = map.enemies[map.spawns[target.i].e]
+        target.hp -= damage(u.stats.atk, u.attack, info.def, info.res)
+      }
+      u.cooldown = u.stats.interval
+    }
+    enemies = enemies.filter((en) => {
+      if (en.hp > 0) return true
+      kills++
+      return false
+    })
+
+    // enemies attack
+    for (const en of enemies) {
+      const info = map.enemies[map.spawns[en.i].e]
+      en.cooldown = Math.max(0, en.cooldown - TICK)
+      if (en.cooldown > EPS || info.atk <= 0) continue
+      let target = en.blocker && en.blocker.hp > 0 ? en.blocker : undefined
+      if (!target && info.range > 0) {
+        // ranged enemies go for the most recently deployed operator they can reach
+        target = units
+          .filter((u) => u.hp > 0 && Math.hypot(u.row - en.row, u.col - en.col) <= info.range)
+          .sort((a, b) => b.order - a.order)[0]
+      }
+      if (!target) continue
+      target.hp -= damage(info.atk, "physical", target.stats.def, target.stats.res)
+      en.cooldown = info.interval
+    }
+    for (let k = units.length - 1; k >= 0; k--) {
+      const u = units[k]
+      if (u.hp > 0) continue
+      downed.push(u.id)
+      for (const en of enemies) if (en.blocker === u) en.blocker = null
+      units.splice(k, 1)
+    }
+
+    const done = life <= 0 || (nextSpawn >= map.spawns.length && enemies.length === 0) || t >= limit
+    if (opts.record && (done || tick % FRAME_EVERY === 0)) {
+      frames.push({
+        t, dp, life: Math.max(0, life),
+        enemies: enemies.map((en) => ({ i: en.i, row: en.row, col: en.col, hp: Math.max(0, en.hp / map.enemies[map.spawns[en.i].e].hp) })),
+        units: units.map((u) => ({ id: u.id, hp: u.hp / u.stats.hp })),
+      })
+    }
+    if (done) break
+  }
+
+  const cleared = life > 0 && nextSpawn >= map.spawns.length && enemies.length === 0
+  return { cleared, life: Math.max(0, life), lifeLost: map.life - Math.max(0, life), time: t, dpLeft: dp, kills, leaked, downed, deployedAt, frames }
+}
+
+/** How the game would star this run (challenge mode is not considered). */
+export const resultLabel = (r: SimResult) => (!r.cleared ? "Failed" : r.lifeLost === 0 ? "3 star - All clear" : "2 star")
+
+/** The frame showing the state at time t. */
+export function frameAt(frames: Frame[], t: number) {
+  let lo = 0, hi = frames.length - 1
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1
+    if (frames[mid].t <= t + EPS) lo = mid
+    else hi = mid - 1
+  }
+  return frames[lo]
+}

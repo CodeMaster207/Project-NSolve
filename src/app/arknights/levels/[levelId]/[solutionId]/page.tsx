@@ -7,8 +7,10 @@ import { Icon } from "@/components/Icon"
 import { OperatorTile } from "@/components/OperatorTile"
 import { MapBoard, MapLegend, type BoardPlacement } from "@/components/MapBoard"
 import { AiButton, PageTitle, btnGhost, card } from "@/components/ui"
+import { frameAt, resultLabel, simulate } from "@/lib/combat"
 import { canDeploy, deployHint, getMap } from "@/lib/maps"
 import { getOperator } from "@/lib/operators"
+import { toUnit } from "@/lib/plan"
 import { seedCharacters } from "@/lib/seed"
 import { mapDuration } from "@/lib/sim"
 import { fmtTime, uid, useStore } from "@/lib/store"
@@ -36,8 +38,20 @@ export default function LevelEdit() {
   const [squadOver, setSquadOver] = useState(false)
 
   const map = getMap(levelId)
-  const duration = useMemo(() => (map ? mapDuration(map) : 0), [map])
   const sol = store[levelId]?.find((s) => s.id === solutionId)
+  const placements = sol?.placements
+  // Re-run the whole battle whenever the plan or a character changes.
+  const sim = useMemo(() => {
+    if (!map || !placements) return null
+    const units = placements.flatMap((p) => {
+      const ch = characters.find((c) => c.id === p.charId)
+      const op = getOperator(ch?.gameId)
+      return ch && op ? [toUnit(p, ch, op)] : []
+    })
+    return { result: simulate(map, units, { record: true }), ids: new Set(units.map((u) => u.id)) }
+  }, [map, placements, characters])
+  // Blocked enemies take longer to arrive than unopposed ones.
+  const duration = useMemo(() => (map ? Math.ceil(Math.max(mapDuration(map), sim?.result.time ?? 0)) : 0), [map, sim])
   const byId = (id: string) => characters.find((c) => c.id === id)
 
   // playback loop
@@ -123,9 +137,18 @@ export default function LevelEdit() {
     return raw.startsWith(DRAG) ? raw.slice(DRAG.length) : null
   }
 
+  const frame = sim ? frameAt(sim.result.frames, t) : undefined
+  const outcome = sim?.result
+  /** What the simulation says about a placement at the playhead. */
+  const unitState = (p: Placement) => {
+    if (!sim?.ids.has(p.id)) return {}
+    const hp = frame?.units.find((u) => u.id === p.id)?.hp
+    return hp === undefined ? { faded: true } : { hp }
+  }
+
   const board: BoardPlacement[] = sol.placements
     .filter((p) => p.t <= t)
-    .map((p) => ({ id: p.id, label: (byId(p.charId)?.name ?? "?").replace(/^Example /, "").slice(0, 2), name: byId(p.charId)?.name ?? "Unknown", cls: byId(p.charId)?.cls, gameId: byId(p.charId)?.gameId, rarity: byId(p.charId)?.rarity, row: p.row, col: p.col, dir: p.dir, selected: p.charId === picked }))
+    .map((p) => ({ ...unitState(p), id: p.id, label: (byId(p.charId)?.name ?? "?").replace(/^Example /, "").slice(0, 2), name: byId(p.charId)?.name ?? "Unknown", cls: byId(p.charId)?.cls, gameId: byId(p.charId)?.gameId, rarity: byId(p.charId)?.rarity, row: p.row, col: p.col, dir: p.dir, selected: p.charId === picked }))
 
   const tintChar = dragId ? byId(dragId) : pickedChar
   const legal = tintChar && hover
@@ -157,7 +180,7 @@ export default function LevelEdit() {
           </div>
 
           {view === "map" ? (
-            <MapBoard map={map} t={t} showRoutes={routes} placements={board} onTileClick={tileClick} onHoverTile={setHover} onDropTile={(r, c, e) => { const id = dropId(e); setDragId(null); if (id) deploy(id, r, c) }} legal={legal} />
+            <MapBoard map={map} t={t} enemies={frame?.enemies} showRoutes={routes} placements={board} onTileClick={tileClick} onHoverTile={setHover} onDropTile={(r, c, e) => { const id = dropId(e); setDragId(null); if (id) deploy(id, r, c) }} legal={legal} />
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               <div>
@@ -184,6 +207,16 @@ export default function LevelEdit() {
             </div>
           )}
           <div className="mt-2"><MapLegend /></div>
+          {outcome && frame && (
+            <div className="mt-2 rounded-xl border-2 border-ash-200 p-3 text-sm">
+              <p className="font-extrabold">Simulated result: {resultLabel(outcome)}</p>
+              <p className="text-ash-700">Life lost {outcome.lifeLost}, defeated {outcome.kills} of {map.spawns.length} enemies, decided at {fmtTime(outcome.time)}.
+                {outcome.downed.length > 0 && ` Operators defeated: ${outcome.downed.length}.`}</p>
+              <p className="text-ash-700">At the playhead: DP {frame.dp}, life {frame.life}.</p>
+              {sol.placements.length > sim!.ids.size && <p className="font-bold text-ember-600">Hand-added characters have no game stats, so they are left out of the simulation.</p>}
+              <p className="mt-1 text-xs text-ash-500">An estimate: skills, talents, trust, retreat and multi-target attacks are not modelled, and it has not been checked against the real game.</p>
+            </div>
+          )}
           <p className="mt-2 min-h-5 text-sm font-bold text-ash-700" role="status">{msg || (pickedChar ? `Placing ${pickedChar.name}: click a tile.` : "Pick a character, then click a tile to deploy at the playhead time.")}</p>
 
           <div className="mt-3 rounded-xl bg-ash-50 p-4">
@@ -202,7 +235,7 @@ export default function LevelEdit() {
                 <span key={p.id} title={`${fmtTime(p.t)} ${byId(p.charId)?.name ?? ""} deployed`} className="absolute -bottom-3 size-2 -translate-x-1/2 rotate-45 bg-ember-500" style={{ left: pct(p.t) }} />
               ))}
             </div>
-            <p className="mt-4 text-xs text-ash-500">Red diamonds mark deployments. The shaded stretch is the part you keep. Enemies follow the real wave schedule and routes, but operators don't block or attack yet.</p>
+            <p className="mt-4 text-xs text-ash-500">Red diamonds mark deployments. The shaded stretch is the part you keep. Enemies follow the real wave schedule and routes. A faded character is waiting for DP or has been defeated.</p>
             <div className="mt-2 space-y-1">
               <label className="flex items-center gap-3 text-sm font-bold"><span className="w-12">From</span>
                 <input type="range" min={0} max={duration} value={sol.keepFrom} onChange={(e) => patch({ keepFrom: Math.min(Number(e.target.value), sol.keepTo) })} className="flex-1" /><span className="w-12 text-right">{fmtTime(sol.keepFrom)}</span></label>

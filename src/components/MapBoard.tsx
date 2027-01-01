@@ -16,6 +16,10 @@ export type BoardPlacement = {
   col: number
   dir: "U" | "R" | "D" | "L"
   selected?: boolean
+  /** Remaining HP from 0 to 1, drawn as a bar. */
+  hp?: number
+  /** Drawn see-through: waiting for DP, or defeated. */
+  faded?: boolean
 }
 
 // Flat colors, only used if the game's map picture cannot be loaded.
@@ -47,16 +51,27 @@ function Pic({ href, x, y, size, round = false }: { href: string; x: number; y: 
   return <image href={href} x={x} y={y} width={size} height={size} onError={() => setFailed(true)} style={round ? { clipPath: "circle(50%)" } : undefined} />
 }
 
+function HpBar({ x, y, width, hp, color }: { x: number; y: number; width: number; hp: number; color: string }) {
+  return (
+    <>
+      <rect x={x} y={y} width={width} height={2} fill="#1b1c20" />
+      <rect x={x} y={y} width={width * Math.max(0, Math.min(1, hp))} height={2} fill={color} />
+    </>
+  )
+}
+
 /**
  * Draws a map on the game's own picture. Tiles are projected onto the picture,
  * so clicks, enemies and operators land on the tile you see. `t` is the playhead
  * in seconds. `legal` (optional) tints the hovered tile while placing.
  */
 export function MapBoard({
-  map, t = 0, showEnemies = true, showRoutes = false, placements = [], onTileClick, onHoverTile, onDropTile, legal,
+  map, t = 0, enemies, showEnemies = true, showRoutes = false, placements = [], onTileClick, onHoverTile, onDropTile, legal,
 }: {
   map: GameMap
   t?: number
+  /** Enemies from a simulation. Without it they just walk their routes at time `t`. */
+  enemies?: { i: number; row: number; col: number; hp: number }[]
   showEnemies?: boolean
   showRoutes?: boolean
   placements?: BoardPlacement[]
@@ -84,7 +99,7 @@ export function MapBoard({
     items.push({
       y,
       node: (
-        <g key={p.id} pointerEvents="none">
+        <g key={p.id} pointerEvents="none" opacity={p.faded ? 0.4 : 1}>
           <title>{p.name}</title>
           <circle cx={ax} cy={ay} r={w * 0.09} fill="#ef4a42" stroke="#fff" strokeWidth={1} />
           <rect x={x - size / 2} y={top} width={size} height={size} rx={size * 0.1} fill="#3d4047" stroke={p.selected ? "#ef4a42" : "#fff"} strokeWidth={p.selected ? 2 : 1.2} />
@@ -97,18 +112,21 @@ export function MapBoard({
             </>
           )}
           <rect x={x - size / 2} y={top + size - Math.max(2, size * 0.09)} width={size} height={Math.max(2, size * 0.09)} fill={stripe} />
+          {p.hp !== undefined && <HpBar x={x - size / 2} y={top + size + 1} width={size} hp={p.hp} color="#4ade80" />}
         </g>
       ),
     })
   }
 
   if (showEnemies) {
-    map.spawns.forEach((s, i) => {
+    const shown = enemies ?? map.spawns.flatMap((_, i) => {
       const pos = enemyAt(map, i, t)
-      if (!pos) return
-      const e = map.enemies[s.e]
-      const [x, y] = pt(pos[0], pos[1])
-      const size = tileWidth(map, pos[0], pos[1]) * 0.6
+      return pos ? [{ i, row: pos[0], col: pos[1], hp: 1 }] : []
+    })
+    for (const { i, row, col, hp } of shown) {
+      const e = map.enemies[map.spawns[i].e]
+      const [x, y] = pt(row, col)
+      const size = tileWidth(map, row, col) * 0.6
       items.push({
         y,
         node: (
@@ -117,10 +135,11 @@ export function MapBoard({
             <circle cx={x} cy={y - size * 0.4} r={size / 2} fill="#ef4a42" stroke="#fff" strokeWidth={1.2} />
             <Pic href={enemyUrl(e.id)} x={x - size / 2} y={y - size * 0.9} size={size} round />
             <circle cx={x} cy={y - size * 0.4} r={size / 2} fill="none" stroke="#d92d26" strokeWidth={1.4} />
+            {hp < 1 && <HpBar x={x - size / 2} y={y + size * 0.14} width={size} hp={hp} color="#ef4a42" />}
           </g>
         ),
       })
-    })
+    }
   }
   items.sort((a, b) => a.y - b.y)
 

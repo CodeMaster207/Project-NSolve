@@ -1,7 +1,7 @@
-import type { GameMap } from "./maps"
+import type { GameMap } from "./maps.ts"
 
 /** Seconds an enemy takes to walk its route, including any waiting at checkpoints. */
-function travelTime(m: GameMap, spawnIdx: number) {
+export function travelTime(m: GameMap, spawnIdx: number) {
   const s = m.spawns[spawnIdx]
   const route = m.routes[s.r]
   if (!route) return 0
