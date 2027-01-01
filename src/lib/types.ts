@@ -52,4 +52,6 @@ export type Farm = {
   chunks: number
   status: "Verified" | "Unverified"
   verification: "AI" | "manual" | null
+  /** A small copy of the user's picture, as a data URL. */
+  picture?: string
 }
