@@ -6,6 +6,8 @@ export type Placement = {
   dir: "U" | "R" | "D" | "L"
   /** Playhead time (seconds) when the character was deployed. */
   t: number
+  /** Time the character is retreated, if the plan retreats them. */
+  retreat?: number
 }
 
 export type Solution = {
