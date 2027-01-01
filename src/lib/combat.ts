@@ -1,9 +1,9 @@
 // The combat simulator: pure, deterministic, no UI. The solver and the edit page
 // both ask it whether a plan clears a level.
 //
-// Modelled: DP and deployment limit, blocking, operator and enemy attacks,
+// Modelled: DP and deployment limit, retreating (refunds half the DP cost), blocking, operator and enemy attacks,
 // physical/arts damage, healing, life points.
-// Not modelled yet: skills, talents, trust, retreat/redeploy, splash or multiple
+// Not modelled yet: skills, talents, trust, redeploying, splash or multiple
 // targets, attack wind-up, enemy arts damage. Treat results as estimates.
 
 import type { GameMap } from "./maps.ts"
@@ -21,6 +21,8 @@ export type Unit = {
   dir: Dir
   /** Earliest time to deploy. The unit waits longer if there is not enough DP. */
   t: number
+  /** Time to retreat, if the plan does. */
+  retreat?: number
   position: Operator["position"]
   attack: Operator["attack"]
   range: [number, number][]
@@ -37,6 +39,14 @@ export type Frame = {
   units: { id: string; hp: number }[]
 }
 
+/** Something worth marking on the timeline. */
+export type SimEvent =
+  | { t: number; type: "deploy" | "down" | "retreat"; unit: string }
+  | { t: number; type: "leak"; spawn: number }
+
+/** What one unit did over the whole run. */
+export type UnitTotals = { kills: number; damage: number; healed: number; blocked: number }
+
 export type SimResult = {
   cleared: boolean
   life: number
@@ -50,6 +60,8 @@ export type SimResult = {
   downed: string[]
   /** When each unit actually got onto the map, by placement id. */
   deployedAt: Record<string, number>
+  events: SimEvent[]
+  totals: Record<string, UnitTotals>
   frames: Frame[]
 }
 
@@ -80,6 +92,8 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
   const frames: Frame[] = []
   const downed: string[] = []
   const deployedAt: Record<string, number> = {}
+  const events: SimEvent[] = []
+  const totals: Record<string, UnitTotals> = {}
   let dp = map.cost, dpTimer = 0, life = map.life, kills = 0, leaked = 0, nextSpawn = 0, order = 0, t = 0
   // A stalemate (nobody can die) would never end, so give up eventually.
   const limit = Math.max(0, ...map.spawns.map((s, i) => s.t + travelTime(map, i))) + 600
@@ -93,12 +107,26 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
       dp = Math.min(map.maxCost, dp + 1)
     }
 
+    // retreats happen first, so the tile and the refund are usable straight away
+    for (let k = units.length - 1; k >= 0; k--) {
+      const u = units[k]
+      if (u.retreat === undefined || u.retreat > t + EPS) continue
+      dp = Math.min(map.maxCost, dp + Math.floor(u.stats.cost / 2))
+      events.push({ t, type: "retreat", unit: u.id })
+      for (const en of enemies) if (en.blocker === u) en.blocker = null
+      units.splice(k, 1)
+    }
+
     for (let k = 0; k < pending.length; k++) {
       const p = pending[k]
+      // a unit whose retreat time has already passed is never deployed
+      if (p.retreat !== undefined && p.retreat <= t + EPS) continue
       if (p.t > t + EPS || p.stats.cost > dp || units.length >= map.limit) continue
       if (units.some((u) => u.row === p.row && u.col === p.col)) continue
       dp -= p.stats.cost
       deployedAt[p.id] = t
+      events.push({ t, type: "deploy", unit: p.id })
+      totals[p.id] = { kills: 0, damage: 0, healed: 0, blocked: 0 }
       const tiles = new Set(p.range.map((o) => rotate(o, p.dir)).map(([r, c]) => `${p.row + r},${p.col + c}`))
       units.push({ ...p, hp: p.stats.hp, cooldown: 0, tiles, order: order++ })
       pending.splice(k--, 1)
@@ -122,6 +150,7 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
         )
         if (blocker) {
           en.blocker = blocker
+          totals[blocker.id].blocked++
           return true
         }
       }
@@ -129,6 +158,7 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
       const pos = enemyAt(map, en.i, map.spawns[en.i].t + en.walked)
       if (!pos) {
         leaked++
+        events.push({ t, type: "leak", spawn: en.i })
         life -= info.lifeCost
         return false
       }
@@ -146,7 +176,9 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
           .filter((o) => o.hp > 0 && o.hp < o.stats.hp && u.tiles.has(`${o.row},${o.col}`))
           .sort((a, b) => a.hp / a.stats.hp - b.hp / b.stats.hp)[0]
         if (!hurt) continue
-        hurt.hp = Math.min(hurt.stats.hp, hurt.hp + u.stats.atk)
+        const amount = Math.min(u.stats.atk, hurt.stats.hp - hurt.hp)
+        hurt.hp += amount
+        totals[u.id].healed += amount
       } else {
         let target: LiveEnemy | undefined
         let best = Infinity
@@ -161,7 +193,10 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
         }
         if (!target) continue
         const info = map.enemies[map.spawns[target.i].e]
-        target.hp -= damage(u.stats.atk, u.attack, info.def, info.res)
+        const dealt = Math.min(target.hp, damage(u.stats.atk, u.attack, info.def, info.res))
+        target.hp -= dealt
+        totals[u.id].damage += dealt
+        if (target.hp <= 0) totals[u.id].kills++
       }
       u.cooldown = u.stats.interval
     }
@@ -191,6 +226,7 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
       const u = units[k]
       if (u.hp > 0) continue
       downed.push(u.id)
+      events.push({ t, type: "down", unit: u.id })
       for (const en of enemies) if (en.blocker === u) en.blocker = null
       units.splice(k, 1)
     }
@@ -207,7 +243,7 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
   }
 
   const cleared = life > 0 && nextSpawn >= map.spawns.length && enemies.length === 0
-  return { cleared, life: Math.max(0, life), lifeLost: map.life - Math.max(0, life), time: t, dpLeft: dp, kills, leaked, downed, deployedAt, frames }
+  return { cleared, life: Math.max(0, life), lifeLost: map.life - Math.max(0, life), time: t, dpLeft: dp, kills, leaked, downed, deployedAt, events, totals, frames }
 }
 
 /** How the game would star this run (challenge mode is not considered). */

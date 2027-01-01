@@ -66,13 +66,15 @@ function HpBar({ x, y, width, hp, color }: { x: number; y: number; width: number
  * in seconds. `legal` (optional) tints the hovered tile while placing.
  */
 export function MapBoard({
-  map, t = 0, enemies, showEnemies = true, showRoutes = false, placements = [], onTileClick, onHoverTile, onDropTile, legal,
+  map, t = 0, enemies, range, showEnemies = true, showRoutes = false, placements = [], onTileClick, onHoverTile, onDropTile, legal,
 }: {
   map: GameMap
   t?: number
   /** Enemies from a simulation. Without it they just walk their routes at time `t`. */
   enemies?: { i: number; row: number; col: number; hp: number }[]
   showEnemies?: boolean
+  /** Tiles to outline as an attack range. */
+  range?: [number, number][]
   showRoutes?: boolean
   placements?: BoardPlacement[]
   onTileClick?: (row: number, col: number) => void
@@ -178,6 +180,10 @@ export function MapBoard({
             <polyline key={i} points={rt.path.map(([r, c]) => pt(r, c).map((v) => v.toFixed(1)).join(",")).join(" ")} fill="none" stroke="#ef4a42" strokeWidth={1.4} strokeDasharray={rt.flying ? "1 3" : "3 2.5"} strokeLinecap="round" opacity={0.7} pointerEvents="none" />
           ) : null,
         )}
+
+      {range
+        ?.filter(([r, c]) => r >= 0 && c >= 0 && r < map.rows && c < map.cols)
+        .map(([r, c]) => <polygon key={`range-${r}-${c}`} points={tilePoints(map, r, c)} fill="#f59e0b4d" stroke="#f59e0b" strokeWidth={1} pointerEvents="none" />)}
 
       {items.map((it) => it.node)}
     </svg>

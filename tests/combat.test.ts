@@ -86,3 +86,22 @@ test("real map 0-1 with nothing deployed leaks every enemy", () => {
   assert.equal(r.leaked, map.spawns.length)
   assert.equal(r.lifeLost, map.spawns.length)
 })
+
+test("retreating refunds half the cost and stops blocking", () => {
+  const held = simulate(corridor({ costTime: 1000 }), [guard({ attack: "none" })])
+  const left = simulate(corridor({ costTime: 1000 }), [guard({ attack: "none", retreat: 2 })])
+  assert.equal(held.dpLeft, 0)
+  assert.equal(left.dpLeft, 5)
+  assert.equal(left.leaked, 1)
+  assert.deepEqual(left.events.map((e) => e.type), ["deploy", "retreat", "leak"])
+})
+
+test("a retreat time that passes before there is DP cancels the deployment", () => {
+  const r = simulate(corridor({ cost: 0 }), [guard({ retreat: 3 })])
+  assert.equal(r.deployedAt.g, undefined)
+})
+
+test("totals record what each unit did", () => {
+  const r = simulate(corridor(), [guard()])
+  assert.deepEqual(r.totals.g, { kills: 1, damage: 300, healed: 0, blocked: 1 })
+})

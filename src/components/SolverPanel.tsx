@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { btnGhost, btnPrimary } from "@/components/ui"
 import { resultLabel } from "@/lib/combat"
+import { explain } from "@/lib/explain"
 import type { GameMap } from "@/lib/maps"
 import { getOperator } from "@/lib/operators"
 import { solve, type Candidate, type PlannedUnit, type Progress } from "@/lib/solver"
@@ -73,6 +74,11 @@ export function SolverPanel({ map, characters, onUse }: { map: GameMap; characte
                 return <li key={u.id}><b>{at === undefined ? "Never deployed" : fmtTime(at)}</b> {name(u.charId)} at row {u.row + 1}, col {u.col + 1}, facing {facing[u.dir]}</li>
               })}
           </ul>
+          {!running && progress.plan.length > 0 && (
+            <ul className="mb-2 list-disc pl-5 text-ash-700">
+              {explain(progress.result, progress.plan, (u) => name((u as PlannedUnit).charId)).map((line, i) => <li key={i}>{line}</li>)}
+            </ul>
+          )}
           {!running && progress.plan.length > 0 && (
             <button type="button" onClick={() => { onUse(progress.plan); setProgress(null) }} className={btnGhost}>Replace this solution&apos;s plan with it</button>
           )}
