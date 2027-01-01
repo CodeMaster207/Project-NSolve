@@ -5,6 +5,23 @@ import data from "@/data/maps.json"
  * r high-ground (ranged) deploy tile, a deployable on both, p walkable but not
  * deployable, x blocked. Rows read top to bottom as shown on screen.
  */
+export type Enemy = {
+  id: string
+  name: string
+  speed: number
+  flying: boolean
+  hp: number
+  atk: number
+  def: number
+  res: number
+  interval: number
+  weight: number
+  lifeCost: number
+  /** Attack radius in tiles for ranged enemies, 0 otherwise. */
+  range: number
+  applyWay: string
+}
+
 export type GameMap = {
   id: string
   code: string
@@ -15,7 +32,10 @@ export type GameMap = {
   life: number
   cost: number
   limit: number
-  enemies: { id: string; name: string; speed: number; flying: boolean }[]
+  maxCost: number
+  /** Seconds per DP regained. */
+  costTime: number
+  enemies: Enemy[]
   /** Only routes that some enemy uses are filled in; the rest are null. */
   routes: ({ flying: boolean; path: [number, number][]; waits: [number, number][] } | null)[]
   spawns: { t: number; e: number; r: number }[]
@@ -27,12 +47,18 @@ export const getMap = (id: string) => gameMaps.find((m) => m.id === id)
 
 const MELEE = ["Vanguard", "Guard", "Defender", "Specialist"]
 
-/** Melee classes stand on ground tiles; everyone else on high ground. */
-export function canDeploy(tile: string, cls: string) {
-  if (tile === "a") return true
-  return MELEE.includes(cls) ? tile === "m" : tile === "r"
+/**
+ * Melee operators stand on ground tiles, ranged ones on high ground. `position`
+ * comes from the game data; the class is only a guess for hand-added characters.
+ */
+export function canDeploy(tile: string, cls: string, position?: "melee" | "ranged" | "all") {
+  if (tile !== "m" && tile !== "r" && tile !== "a") return false
+  if (tile === "a" || position === "all") return true
+  const melee = position ? position === "melee" : MELEE.includes(cls)
+  return melee ? tile === "m" : tile === "r"
 }
-export const deployHint = (cls: string) => (MELEE.includes(cls) ? "ground tiles" : "high-ground tiles")
+export const deployHint = (cls: string, position?: "melee" | "ranged" | "all") =>
+  (position ? position !== "ranged" : MELEE.includes(cls)) ? "ground tiles" : "high-ground tiles"
 
 /** Size of the map picture the game ships (width x height, pixels). */
 export const IMG_W = 320

@@ -4,15 +4,14 @@ import { useMemo, useState } from "react"
 import { Icon } from "@/components/Icon"
 import { OperatorTile } from "@/components/OperatorTile"
 import { PageTitle, btnDanger, btnGhost, btnPrimary, card } from "@/components/ui"
-import operators from "@/data/operators.json"
+import { gameOperators, getOperator, operatorSource } from "@/lib/operators"
 import { seedCharacters } from "@/lib/seed"
+import { statsAt, type Operator } from "@/lib/stats"
 import { uid, useStore } from "@/lib/store"
 import type { Character } from "@/lib/types"
 
-type Operator = { id: string; name: string; cls: string; rarity: number }
-const gameOperators = operators as Operator[]
 const classes = ["Vanguard", "Guard", "Defender", "Sniper", "Caster", "Medic", "Supporter", "Specialist"]
-const SOURCE = "ArknightsGameData (YoStar, English)"
+const SOURCE = operatorSource.name
 
 export default function Characters() {
   const [chars, setChars, ready] = useStore<Character[]>("characters-v2", seedCharacters)
@@ -25,6 +24,9 @@ export default function Characters() {
 
   const shown = chars.filter((c) => (cls === "All" || c.cls === cls) && c.name.toLowerCase().includes(q.toLowerCase()))
   const cur = chars.find((c) => c.id === sel) ?? null
+  const op = getOperator(cur?.gameId)
+  const game = cur && op ? statsAt(op, cur.elite, cur.level) : null
+  const maxLevel = game?.maxLevel ?? 90
   const patch = (p: Partial<Character>) => cur && setChars((all) => all.map((c) => (c.id === cur.id ? { ...c, ...p } : c)))
 
   const matches = useMemo(() => {
@@ -123,13 +125,26 @@ export default function Characters() {
               </div>
               <label className="block text-sm font-bold">Rank (Elite)
                 <select value={cur.elite} onChange={(e) => patch({ elite: Number(e.target.value) as 0 | 1 | 2 })} className="mt-1 w-full">
-                  <option value={0}>Elite 0</option><option value={1}>Elite 1</option><option value={2}>Elite 2</option>
+                  {[0, 1, 2].slice(0, op?.phases.length ?? 3).map((e) => <option key={e} value={e}>Elite {e}</option>)}
                 </select>
               </label>
-              <label className="block text-sm font-bold">Level: {cur.level}
-                <input type="range" min={1} max={90} value={cur.level} onChange={(e) => patch({ level: Number(e.target.value) })} className="mt-1 w-full" />
+              <label className="block text-sm font-bold">Level: {game?.level ?? cur.level} / {maxLevel}
+                <input type="range" min={1} max={maxLevel} value={game?.level ?? cur.level} onChange={(e) => patch({ level: Number(e.target.value) })} className="mt-1 w-full" />
               </label>
-              <label className="block text-sm font-bold">Stats
+              {game && op && (
+                <div className="rounded-xl bg-ash-50 p-3 text-sm">
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
+                    {([
+                      ["HP", game.stats.hp], ["ATK", game.stats.atk], ["DEF", game.stats.def], ["RES", game.stats.res],
+                      ["DP cost", game.stats.cost], ["Block", game.stats.block], ["Attack every", `${game.stats.interval.toFixed(2)}s`], ["Position", op.position],
+                    ] as const).map(([k, v]) => (
+                      <div key={k} className="flex justify-between gap-2"><dt className="text-ash-500">{k}</dt><dd className="font-extrabold">{v}</dd></div>
+                    ))}
+                  </dl>
+                  <p className="mt-2 text-xs text-ash-500">From {operatorSource.name}, fetched {operatorSource.fetched}. Trust, potential, modules, talents and skills are not included.</p>
+                </div>
+              )}
+              <label className="block text-sm font-bold">{op ? "Notes" : "Stats"}
                 <textarea value={cur.stats} onChange={(e) => patch({ stats: e.target.value })} rows={3} className="mt-1 w-full" />
               </label>
               <label className="block text-sm font-bold">Source (which website)

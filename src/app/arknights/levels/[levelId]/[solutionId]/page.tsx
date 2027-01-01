@@ -8,6 +8,7 @@ import { OperatorTile } from "@/components/OperatorTile"
 import { MapBoard, MapLegend, type BoardPlacement } from "@/components/MapBoard"
 import { AiButton, PageTitle, btnGhost, card } from "@/components/ui"
 import { canDeploy, deployHint, getMap } from "@/lib/maps"
+import { getOperator } from "@/lib/operators"
 import { seedCharacters } from "@/lib/seed"
 import { mapDuration } from "@/lib/sim"
 import { fmtTime, uid, useStore } from "@/lib/store"
@@ -89,7 +90,8 @@ export default function LevelEdit() {
     if (!ch) return
     const tile = map!.grid[r][c]
     if (!"mra".includes(tile)) return setMsg("You can't deploy on that tile.")
-    if (!canDeploy(tile, ch.cls)) return setMsg(`${ch.cls} can only deploy on ${deployHint(ch.cls)}.`)
+    const position = getOperator(ch.gameId)?.position
+    if (!canDeploy(tile, ch.cls, position)) return setMsg(`${ch.name} can only deploy on ${deployHint(ch.cls, position)}.`)
     if (sol!.placements.some((p) => p.row === r && p.col === c && p.charId !== charId)) return setMsg("Another character is already deployed there.")
     const inSquad = sol!.squad.includes(charId)
     if (!inSquad && sol!.squad.length >= map!.limit) return setMsg(`This level allows ${map!.limit} deployments.`)
@@ -127,7 +129,7 @@ export default function LevelEdit() {
 
   const tintChar = dragId ? byId(dragId) : pickedChar
   const legal = tintChar && hover
-    ? (r: number, c: number) => (r === hover[0] && c === hover[1] ? !placed(r, c) && canDeploy(map.grid[r][c], tintChar.cls) && "mra".includes(map.grid[r][c]) : null)
+    ? (r: number, c: number) => (r === hover[0] && c === hover[1] ? !placed(r, c) && canDeploy(map.grid[r][c], tintChar.cls, getOperator(tintChar.gameId)?.position) : null)
     : undefined
 
   const candidates = characters.filter((c) => (pool === "all" || c.owned) && c.name.toLowerCase().includes(q.toLowerCase()))

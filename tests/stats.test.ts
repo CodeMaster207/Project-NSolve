@@ -1,0 +1,26 @@
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { test } from "node:test"
+import { statsAt, type Operator } from "../src/lib/stats.ts"
+
+const data = JSON.parse(readFileSync(new URL("../src/data/operators.json", import.meta.url), "utf8"))
+const op = (name: string) => (data.operators as Operator[]).find((o) => o.name === name)!
+
+test("level 1 and max level match the game's key frames", () => {
+  const fang = op("Fang")
+  assert.deepEqual(statsAt(fang, 0, 1).stats, fang.phases[0].min)
+  assert.deepEqual(statsAt(fang, 1, 999).stats, fang.phases[1].max)
+})
+
+test("elite and level are clamped to what the operator has", () => {
+  const fang = op("Fang")
+  const s = statsAt(fang, 2, 0)
+  assert.equal(s.elite, 1)
+  assert.equal(s.level, 1)
+})
+
+test("stats grow with level", () => {
+  const m = op("Melantha")
+  assert.ok(statsAt(m, 0, 20).stats.atk > statsAt(m, 0, 1).stats.atk)
+  assert.ok(statsAt(m, 0, 20).stats.atk < statsAt(m, 0, 40).stats.atk)
+})

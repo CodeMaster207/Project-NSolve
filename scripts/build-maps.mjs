@@ -18,15 +18,31 @@ const [stageTable, handbook, enemyDb] = await Promise.all([
   get("levels/enemydata/enemy_database.json"),
 ])
 const dbById = Object.fromEntries(enemyDb.enemies.map((e) => [e.Key, e.Value]))
+// Higher enemy levels only define what differs from level 0, and a stage can override both.
 const enemyInfo = (ref) => {
-  const base = dbById[ref.id]?.[ref.level ?? 0]?.enemyData
-  const a = base?.attributes
-  const ov = ref.overwrittenData?.attributes?.moveSpeed
-  const speed = ov?.m_defined ? ov.m_value : a?.moveSpeed?.m_value
+  const levels = dbById[ref.id] ?? []
+  const layers = [ref.overwrittenData, levels.find((l) => l.level === (ref.level ?? 0))?.enemyData, levels[0]?.enemyData]
+  const pick = (get, fallback) => {
+    for (const layer of layers) {
+      const v = layer && get(layer)
+      if (v?.m_defined) return v.m_value
+    }
+    return fallback
+  }
+  const attr = (key, fallback) => pick((l) => l.attributes?.[key], fallback)
   return {
     name: handbook.enemyData?.[ref.id]?.name ?? ref.id,
-    speed: speed ?? 1,
-    flying: (ref.overwrittenData?.motion?.m_defined ? ref.overwrittenData.motion.m_value : base?.motion?.m_value) === "FLY",
+    speed: attr("moveSpeed", 1),
+    flying: pick((l) => l.motion, "WALK") === "FLY",
+    hp: attr("maxHp", 1),
+    atk: attr("atk", 0),
+    def: attr("def", 0),
+    res: attr("magicResistance", 0),
+    interval: attr("baseAttackTime", 1),
+    weight: attr("massLevel", 0),
+    lifeCost: pick((l) => l.lifePointReduce, 1),
+    range: pick((l) => l.rangeRadius, 0),
+    applyWay: pick((l) => l.applyWay, "MELEE"),
   }
 }
 
@@ -108,7 +124,7 @@ for (const id of STAGES) {
     code: st?.code ?? id.replace("main_", ""),
     name: st?.name ?? id,
     rows: H, cols: W, grid,
-    life: lvl.options.maxLifePoint, cost: lvl.options.initialCost, limit: lvl.options.characterLimit,
+    life: lvl.options.maxLifePoint, cost: lvl.options.initialCost, maxCost: lvl.options.maxCost, costTime: lvl.options.costIncreaseTime, limit: lvl.options.characterLimit,
     enemies,
     routes: routes.map((r, i) => (usedRoutes.has(i) ? { flying: r.flying, path: r.path, waits: r.waits } : null)),
     spawns,
