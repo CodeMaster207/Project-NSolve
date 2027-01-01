@@ -25,6 +25,16 @@ const attackType = (c) => {
   if (c.profession === "MEDIC") return "heal"
   return "physical"
 }
+// Extra targets and priorities, only where the trait text states them plainly.
+const targeting = (c) => {
+  const d = (c.description ?? "").replace(/<[^>]*>/g, "")
+  const many = d.match(/Restores the HP of (\d) allies simultaneously/i)
+  if (many) return { targets: Number(many[1]) }
+  if (/attacks? all blocked enemies/i.test(d)) return { targets: "blocked" }
+  if (/Attacks all enemies within range|Damage to all targets within range/i.test(d)) return { targets: "all" }
+  if (/Attacks aerial enemies first/i.test(d)) return { airFirst: true }
+  return {}
+}
 const stats = ({ data: a }) => ({
   hp: a.maxHp, atk: a.atk, def: a.def, res: a.magicResistance, cost: a.cost,
   block: a.blockCnt, interval: a.baseAttackTime, redeploy: a.respawnTime,
@@ -41,7 +51,7 @@ const ops = Object.entries(table)
   .filter(([id, c]) => id.startsWith("char_") && !c.isNotObtainable && CLASSES[c.profession])
   .map(([id, c]) => ({ id, name: c.name, cls: CLASSES[c.profession], rarity: Number(String(c.rarity).replace("TIER_", "")),
     position: c.position === "RANGED" ? "ranged" : c.position === "ALL" ? "all" : "melee",
-    attack: attackType(c), phases: phases(c),
+    attack: attackType(c), ...targeting(c), phases: phases(c),
   }))
   .sort((a, b) => a.name.localeCompare(b.name))
 

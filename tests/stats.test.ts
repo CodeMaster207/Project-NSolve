@@ -31,3 +31,9 @@ test("damage type follows the trait text", () => {
   assert.equal(op("Beeswax").attack, "none")
   assert.equal(op("Fang").attack, "physical")
 })
+
+test("targeting comes from the trait text", () => {
+  assert.equal(op("Perfumer").targets, 3)
+  assert.equal(op("Popukar").targets, "blocked")
+  assert.equal(op("Fang").targets, undefined)
+})

@@ -29,6 +29,9 @@ export type Operator = {
   rarity: number
   position: "melee" | "ranged" | "all"
   attack: "physical" | "arts" | "heal" | "none"
+  /** Enemies (or allies, for healers) hit at once. One if absent. */
+  targets?: number | "blocked" | "all"
+  airFirst?: boolean
   phases: Phase[]
 }
 

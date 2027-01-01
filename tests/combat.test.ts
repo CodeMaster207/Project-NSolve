@@ -113,3 +113,12 @@ test("a wave waits until the previous one is cleared", () => {
   assert.ok(Math.abs(r.spawnedAt[1] - 8) < 0.1, String(r.spawnedAt[1]))
   assert.equal(r.leaked, 2)
 })
+
+test("a unit that attacks all blocked enemies hits each of them", () => {
+  const map = corridor({ spawns: [{ t: 1, e: 0, r: 0 }, { t: 1, e: 0, r: 0 }] })
+  const stats = { ...guard().stats, block: 2 }
+  const one = simulate(map, [guard({ stats })])
+  const both = simulate(map, [guard({ stats, targets: "blocked" })])
+  assert.equal(both.kills, 2)
+  assert.ok(both.time < one.time)
+})

@@ -7,7 +7,7 @@ import { rotate, simulate, type Dir, type SimResult, type Unit } from "./combat.
 import type { GameMap } from "./maps.ts"
 
 /** An operator the solver may use, with its stats already resolved. */
-export type Candidate = Pick<Unit, "position" | "attack" | "range" | "stats"> & { charId: string }
+export type Candidate = Pick<Unit, "position" | "attack" | "range" | "stats" | "targets" | "airFirst"> & { charId: string }
 export type PlannedUnit = Unit & { charId: string }
 export type Progress = { tried: number; plan: PlannedUnit[]; result: SimResult; done: boolean }
 

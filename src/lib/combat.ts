@@ -2,9 +2,10 @@
 // both ask it whether a plan clears a level.
 //
 // Modelled: DP and deployment limit, retreating (refunds half the DP cost), blocking, operator and enemy attacks,
-// physical/arts damage, healing, life points.
-// Not modelled yet: skills, talents, trust, redeploying, splash or multiple
-// targets, attack wind-up, enemy arts damage. Treat results as estimates.
+// physical/arts damage, healing, life points, and the simpler traits (hitting
+// every blocked enemy or all in range, healing several, preferring flyers).
+// Not modelled yet: skills, talents, trust, redeploying, splash or chain
+// attacks, attack wind-up, enemy arts damage. Treat results as estimates.
 
 import type { GameMap } from "./maps.ts"
 import { enemyAt, travelTime } from "./sim.ts"
@@ -27,6 +28,8 @@ export type Unit = {
   attack: Operator["attack"]
   range: [number, number][]
   stats: Stats
+  targets?: Operator["targets"]
+  airFirst?: boolean
 }
 
 export type Frame = {
@@ -188,32 +191,38 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
     for (const u of units) {
       u.cooldown = Math.max(0, u.cooldown - TICK)
       if (u.cooldown > EPS || u.attack === "none") continue
+      const count = u.targets === "all" ? Infinity : u.targets === "blocked" ? Math.max(1, u.stats.block) : (u.targets ?? 1)
       if (u.attack === "heal") {
         const hurt = units
           .filter((o) => o.hp > 0 && o.hp < o.stats.hp && u.tiles.has(`${o.row},${o.col}`))
-          .sort((a, b) => a.hp / a.stats.hp - b.hp / b.stats.hp)[0]
-        if (!hurt) continue
-        const amount = Math.min(u.stats.atk, hurt.stats.hp - hurt.hp)
-        hurt.hp += amount
-        totals[u.id].healed += amount
+          .sort((a, b) => a.hp / a.stats.hp - b.hp / b.stats.hp)
+          .slice(0, count)
+        if (!hurt.length) continue
+        for (const o of hurt) {
+          const amount = Math.min(u.stats.atk, o.stats.hp - o.hp)
+          o.hp += amount
+          totals[u.id].healed += amount
+        }
       } else {
-        let target: LiveEnemy | undefined
-        let best = Infinity
+        const inReach: { en: LiveEnemy; score: number }[] = []
         for (const en of enemies) {
           if (en.hp <= 0) continue
           const flying = map.enemies[map.spawns[en.i].e].flying
           if (flying && u.position === "melee") continue
           if (en.blocker !== u && !u.tiles.has(`${Math.round(en.row)},${Math.round(en.col)}`)) continue
-          // own blocked enemies first, then whoever is closest to the base
-          const score = en.blocker === u ? -1 : en.total - en.walked
-          if (score < best) { best = score; target = en }
+          // own blocked enemies first, then (for some) flyers, then whoever is closest to the base
+          const score = en.blocker === u ? -1e9 : en.total - en.walked - (u.airFirst && flying ? 1e6 : 0)
+          inReach.push({ en, score })
         }
-        if (!target) continue
-        const info = map.enemies[map.spawns[target.i].e]
-        const dealt = Math.min(target.hp, damage(u.stats.atk, u.attack, info.def, info.res))
-        target.hp -= dealt
-        totals[u.id].damage += dealt
-        if (target.hp <= 0) totals[u.id].kills++
+        if (!inReach.length) continue
+        inReach.sort((a, b) => a.score - b.score)
+        for (const { en } of inReach.slice(0, count)) {
+          const info = map.enemies[map.spawns[en.i].e]
+          const dealt = Math.min(en.hp, damage(u.stats.atk, u.attack, info.def, info.res))
+          en.hp -= dealt
+          totals[u.id].damage += dealt
+          if (en.hp <= 0) totals[u.id].kills++
+        }
       }
       u.cooldown = u.stats.interval
     }
