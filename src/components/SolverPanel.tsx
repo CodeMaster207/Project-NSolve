@@ -6,7 +6,8 @@ import { resultLabel } from "@/lib/combat"
 import { explain } from "@/lib/explain"
 import type { GameMap } from "@/lib/maps"
 import { getOperator } from "@/lib/operators"
-import { solve, type Candidate, type PlannedUnit, type Progress } from "@/lib/solver"
+import type { Candidate, PlannedUnit, Progress } from "@/lib/solver"
+import type { SolveRequest } from "@/lib/solver.worker"
 import { statsAt } from "@/lib/stats"
 import { fmtTime } from "@/lib/store"
 import type { Character } from "@/lib/types"
@@ -17,7 +18,8 @@ const facing = { U: "up", R: "right", D: "down", L: "left" }
 export function SolverPanel({ map, characters, onUse }: { map: GameMap; characters: Character[]; onUse: (plan: PlannedUnit[]) => void }) {
   const [progress, setProgress] = useState<Progress | null>(null)
   const [running, setRunning] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const [thorough, setThorough] = useState(false)
+  const worker = useRef<Worker>(undefined)
 
   const roster: Candidate[] = characters.flatMap((c) => {
     const op = getOperator(c.gameId)
@@ -27,23 +29,23 @@ export function SolverPanel({ map, characters, onUse }: { map: GameMap; characte
   })
 
   const stop = () => {
-    clearTimeout(timer.current)
+    worker.current?.terminate()
     setRunning(false)
   }
-  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => () => worker.current?.terminate(), [])
 
   function start() {
-    const search = solve(map, roster)
+    worker.current?.terminate()
     setProgress(null)
     setRunning(true)
-    // One chunk per timer tick keeps the page responsive and cancellable.
-    const step = () => {
-      const next = search.next()
-      if (next.done) return setRunning(false)
-      setProgress(next.value)
-      timer.current = setTimeout(step, 0)
+    const w = new Worker(new URL("../lib/solver.worker.ts", import.meta.url), { type: "module" })
+    worker.current = w
+    w.onmessage = (e: MessageEvent<Progress>) => {
+      setProgress(e.data)
+      if (e.data.done) stop()
     }
-    timer.current = setTimeout(step, 0)
+    w.onerror = stop
+    w.postMessage({ map, roster, iterations: thorough ? 10000 : 1500 } satisfies SolveRequest)
   }
 
   const name = (id: string) => characters.find((c) => c.id === id)?.name ?? "Unknown"
@@ -54,6 +56,9 @@ export function SolverPanel({ map, characters, onUse }: { map: GameMap; characte
         {running
           ? <button type="button" onClick={stop} className={btnGhost}>Stop searching</button>
           : <button type="button" onClick={start} disabled={roster.length === 0} className={btnPrimary}>Search for a plan</button>}
+        <label className="flex items-center gap-2 font-bold">
+          <input type="checkbox" checked={thorough} disabled={running} onChange={(e) => setThorough(e.target.checked)} className="size-4 accent-ember-500" /> Search longer
+        </label>
         <p className="text-ash-500">
           {roster.length === 0
             ? "Add owned characters from the game data on the Character Info page first."
