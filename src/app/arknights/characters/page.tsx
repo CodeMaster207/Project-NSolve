@@ -57,7 +57,7 @@ export default function Characters() {
     <>
       <PageTitle icon="users" title="Arknights: Character Info" sub="Stats here are the default for the Level Placement page" />
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <section className={`${card} p-5`}>
+        <section className={`${card} min-w-0 p-5`}>
           <div className="mb-4 flex flex-wrap gap-2">
             <input aria-label="Search characters" placeholder="Search..." value={q} onChange={(e) => setQ(e.target.value)} className="min-w-40 flex-1" />
             <select aria-label="Filter by class" value={cls} onChange={(e) => setCls(e.target.value)}>
@@ -73,7 +73,7 @@ export default function Characters() {
                 <input placeholder="Type an operator name..." value={pickQ} onChange={(e) => setPickQ(e.target.value)} className="mt-1 w-full" autoFocus />
               </label>
               {matches.length > 0 && (
-                <ul className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+                <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-3">
                   {matches.map((o) => (
                     <li key={o.id}>
                       <button type="button" onClick={() => addFromGame(o)} className="w-full rounded-lg p-1 hover:bg-white" title={`Add ${o.name}`}>
@@ -97,7 +97,7 @@ export default function Characters() {
           )}
 
           {ready && (
-            <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-3">
               {shown.map((c) => (
                 <li key={c.id}>
                   <button type="button" onClick={() => setSel(c.id)} className={`w-full rounded-lg p-1.5 ${c.id === sel ? "bg-ember-100" : "hover:bg-ash-50"}`}>
@@ -111,7 +111,7 @@ export default function Characters() {
           <div className="mt-4 grid h-20 place-items-center rounded-xl border-2 border-dashed border-ash-300 text-sm text-ash-500">Drop screenshot to auto-add with AI (coming soon)</div>
         </section>
 
-        <aside className={`${card} p-5`}>
+        <aside className={`${card} min-w-0 p-5`}>
           {!cur ? (
             <p className="text-sm text-ash-500">Select a character to see their stats.</p>
           ) : (
