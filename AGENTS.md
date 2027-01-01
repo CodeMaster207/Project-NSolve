@@ -33,12 +33,15 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ### The simulator is unverified
 - `src/lib/combat.ts` has **not been compared with the real game**. The owner plans to test after the semester break. Until then, do not describe results as correct, and do not tune numbers to make a level pass.
 - Assumed, not confirmed: enemy `moveSpeed 1.0` is 1 tile per second; range table rows count upwards; all enemy attacks are physical.
-- Not modelled: skills, talents, trust, retreat, splash or multi-target attacks, subclass traits.
+- Assumed too: retreating refunds half the DP cost (rounded down); fragments and waves run one after another.
+- Not modelled: skills, talents, modules, redeploying, splash or chain attacks, most subclass traits.
 - The solver trusts the simulator, so a simulator bug becomes a wrong "solution". Add a test with every rule you add (`pnpm test`).
 
 ### Data and code
 - Never invent game data. `src/data/*.json` is generated: change the script in `scripts/` and re-run it, do not edit by hand.
 - Game images are hotlinked and belong to Hypergryph/Yostar. Do not copy them into the repo.
+- Penguin Statistics drop rates are CC BY-NC 4.0: non-commercial, with credit, fetched at runtime. Do not commit a copy.
+- New maps: only add stages whose mechanics are handled, and check that the entrance and exit tiles sit on the red and blue boxes in the map picture.
 - Saved browser data has versioned keys. If you change a saved shape, bump the key or write a migration.
 - Files under `src/lib` that tests load must use relative imports ending in `.ts`, and no `@/` or JSON imports (Node runs them directly).
 - Run `pnpm install`, `pnpm test` and `pnpm build` before pushing.

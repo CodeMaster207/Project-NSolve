@@ -18,13 +18,17 @@ export const isSolved = (list: Solution[]) => list.some((s) => s.result !== "Not
 export default function LevelSelection() {
   const [store, setStore, ready] = useStore<SolutionStore>("solutions", {})
   const [q, setQ] = useState("")
+  const [chapter, setChapter] = useState("All")
   const [levelId, setLevelId] = useState<string>(gameMaps[0].id)
   const [solId, setSolId] = useState<string | null>(null)
 
   const [characters, setCharacters] = useStore<Character[]>("characters-v2", seedCharacters)
   const [notice, setNotice] = useState("")
 
-  const shown = gameMaps.filter((m) => `${m.code} ${m.name}`.toLowerCase().includes(q.toLowerCase()))
+  // the episode is the number before the dash in a level code
+  const episode = (code: string) => code.split("-")[0]
+  const chapters = [...new Set(gameMaps.map((m) => episode(m.code)))]
+  const shown = gameMaps.filter((m) => (chapter === "All" || episode(m.code) === chapter) && `${m.code} ${m.name}`.toLowerCase().includes(q.toLowerCase()))
   const map = gameMaps.find((m) => m.id === levelId) ?? gameMaps[0]
   const sols = store[map.id] ?? []
   const solution = sols.find((s) => s.id === solId) ?? null
@@ -90,7 +94,13 @@ export default function LevelSelection() {
       <PageTitle icon="map" title="Arknights: Level Placement" sub="Select a level, then add or edit a solution" />
       <div className="grid gap-6 lg:grid-cols-[1fr_26rem]">
         <section className={`${card} p-5`}>
-          <input aria-label="Search levels" placeholder="Search level name..." value={q} onChange={(e) => setQ(e.target.value)} className="mb-4 w-full" />
+          <div className="mb-4 flex flex-wrap gap-2">
+            <input aria-label="Search levels" placeholder="Search level name..." value={q} onChange={(e) => setQ(e.target.value)} className="min-w-40 flex-1" />
+            <select aria-label="Filter by episode" value={chapter} onChange={(e) => setChapter(e.target.value)}>
+              <option value="All">All episodes</option>
+              {chapters.map((c) => <option key={c} value={c}>Episode {c}</option>)}
+            </select>
+          </div>
           {ready && (
             <table className="w-full text-left text-sm">
               <thead>
