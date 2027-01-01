@@ -25,17 +25,18 @@ export function simplexPrices(A: number[][], c: number[], b: number[]) {
   const m = A.length, n = b.length
   const T = A.map((row, i) => [...row, ...Array.from({ length: m }, (_, k) => (k === i ? 1 : 0)), c[i]])
   const z = [...b.map((v) => 0 - v), ...new Array(m + 1).fill(0)]
+  const basis = A.map((_, i) => n + i) // which variable each row currently holds
   for (let iter = 0; iter < 20000; iter++) {
     const col = z.findIndex((v, j) => j < n + m && v < -EPS)
     if (col < 0) return z.slice(n, n + m).map((v) => Math.max(0, v))
     let row = -1, best = Infinity
-    const basis = (i: number) => T[i].findIndex((v, j) => j < n + m && Math.abs(v - 1) < EPS && T.every((r, k) => k === i || Math.abs(r[j]) < EPS))
     for (let i = 0; i < m; i++) {
       if (T[i][col] <= EPS) continue
       const ratio = T[i][n + m] / T[i][col]
-      if (ratio < best - EPS || (ratio < best + EPS && basis(i) < basis(row))) { best = ratio; row = i }
+      if (ratio < best - EPS || (ratio < best + EPS && basis[i] < basis[row])) { best = ratio; row = i }
     }
     if (row < 0) throw new Error("No way to get some of these items.")
+    basis[row] = col
     const p = T[row][col]
     T[row] = T[row].map((v) => v / p)
     for (const r of [...T, z]) {
