@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { FarmingPanel } from "@/components/FarmingPanel"
 import { Icon } from "@/components/Icon"
 import { OperatorTile } from "@/components/OperatorTile"
 import { PageTitle, btnDanger, card } from "@/components/ui"
@@ -142,6 +143,7 @@ export default function Resources() {
           <p className="mt-3 text-xs text-ash-500">From ArknightsGameData (YoStar, English), fetched {data.fetched}. Potential tokens are not counted, and crafting byproducts are ignored.</p>
         </aside>
       </div>
+      <FarmingPanel need={total.items} owned={owned} recipes={materials.recipes} stages={data.stages} itemName={(id) => materials.items[id]?.name ?? id} />
     </>
   )
 }

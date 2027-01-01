@@ -9,8 +9,8 @@ const get = async (name) => {
   if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`)
   return r.json()
 }
-const [chars, consts, itemTable, building, equip, skillTable] = await Promise.all(
-  ["character_table", "gamedata_const", "item_table", "building_data", "uniequip_table", "skill_table"].map(get),
+const [chars, consts, itemTable, building, equip, skillTable, stageTable] = await Promise.all(
+  ["character_table", "gamedata_const", "item_table", "building_data", "uniequip_table", "skill_table", "stage_table"].map(get),
 )
 
 const LMD = "4001"
@@ -54,12 +54,20 @@ for (const id of used) {
   items[id] = { name: it?.name ?? id, icon: it?.iconId ?? id, tier: Number(String(it?.rarity ?? "TIER_1").replace("TIER_", "")), sort: it?.sortId ?? 0 }
 }
 
+// permanent stages that cost sanity (events are left out)
+const stages = Object.fromEntries(
+  Object.values(stageTable.stages)
+    .filter((s) => ["MAIN", "SUB", "DAILY"].includes(s.stageType) && s.apCost > 0)
+    .map((s) => [s.stageId, { code: s.code, ap: s.apCost }]),
+)
+
 const out = {
   source: "Kengxxiao/ArknightsGameData_YoStar (en_US)",
   fetched: new Date().toISOString().slice(0, 10),
   exp: consts.characterExpMap,
   levelLmd: consts.characterUpgradeCostMap,
   items,
+  stages,
   recipes: Object.fromEntries(Object.entries(recipes).filter(([id]) => used.has(id))),
   operators,
 }

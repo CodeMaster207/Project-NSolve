@@ -1,0 +1,106 @@
+// The cheapest way, in sanity, to get a list of materials: a linear programme
+// over stage drop rates and crafting recipes. No AI: every number is either
+// given or computed. Pure, so tests can load it.
+
+export type Recipe = { count: number; costs: [string, number][] }
+export type Stage = { id: string; code: string; ap: number; drops: Record<string, number> }
+
+export type FarmingPlan = {
+  sanity: number
+  runs: { id: string; code: string; runs: number; ap: number }[]
+  crafts: Record<string, number>
+  /** Needed items that no listed stage or recipe can produce. */
+  unavailable: string[]
+}
+
+const EPS = 1e-9
+
+/**
+ * Maximises b·u subject to A u <= c, u >= 0, where every c >= 0, so u = 0 is a
+ * valid start and no first phase is needed. Returns the prices of the
+ * constraints, which are the solution of the minimisation we actually want.
+ * Bland's rule stops it cycling.
+ */
+export function simplexPrices(A: number[][], c: number[], b: number[]) {
+  const m = A.length, n = b.length
+  const T = A.map((row, i) => [...row, ...Array.from({ length: m }, (_, k) => (k === i ? 1 : 0)), c[i]])
+  const z = [...b.map((v) => 0 - v), ...new Array(m + 1).fill(0)]
+  for (let iter = 0; iter < 20000; iter++) {
+    const col = z.findIndex((v, j) => j < n + m && v < -EPS)
+    if (col < 0) return z.slice(n, n + m).map((v) => Math.max(0, v))
+    let row = -1, best = Infinity
+    const basis = (i: number) => T[i].findIndex((v, j) => j < n + m && Math.abs(v - 1) < EPS && T.every((r, k) => k === i || Math.abs(r[j]) < EPS))
+    for (let i = 0; i < m; i++) {
+      if (T[i][col] <= EPS) continue
+      const ratio = T[i][n + m] / T[i][col]
+      if (ratio < best - EPS || (ratio < best + EPS && basis(i) < basis(row))) { best = ratio; row = i }
+    }
+    if (row < 0) throw new Error("No way to get some of these items.")
+    const p = T[row][col]
+    T[row] = T[row].map((v) => v / p)
+    for (const r of [...T, z]) {
+      if (r === T[row] || Math.abs(r[col]) < EPS) continue
+      const f = r[col]
+      for (let j = 0; j < r.length; j++) r[j] -= f * T[row][j]
+    }
+  }
+  throw new Error("The calculation did not finish.")
+}
+
+export function planFarming(
+  need: Record<string, number>, owned: Record<string, number>, stages: Stage[], recipes: Record<string, Recipe>,
+): FarmingPlan {
+  // what can be produced at all
+  const can = new Set(stages.flatMap((s) => Object.keys(s.drops).filter((i) => s.drops[i] > 0)))
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const [id, r] of Object.entries(recipes)) {
+      if (!can.has(id) && r.costs.every(([c]) => can.has(c))) { can.add(id); grew = true }
+    }
+  }
+  const crafted = Object.entries(recipes)
+  const items = [...new Set([...Object.keys(need), ...crafted.flatMap(([id, r]) => [id, ...r.costs.map(([c]) => c)])])]
+  const unavailable = Object.keys(need).filter((i) => !can.has(i) && need[i] > (owned[i] ?? 0))
+  const b = items.map((i) => {
+    const short = (need[i] ?? 0) - (owned[i] ?? 0)
+    return unavailable.includes(i) ? 0 : short
+  })
+  const empty = { sanity: 0, runs: [], crafts: {}, unavailable }
+  if (b.every((v) => v <= 0)) return empty
+
+  // one row per way of getting things: running a stage, or crafting once
+  const A = [
+    ...stages.map((s) => items.map((i) => s.drops[i] ?? 0)),
+    ...crafted.map(([id, r]) => items.map((i) => (i === id ? r.count : 0) - r.costs.reduce((a, [c, n]) => a + (c === i ? n : 0), 0))),
+  ]
+  // crafting costs a tiny amount, so nothing is crafted without a reason
+  const c = [...stages.map((s) => s.ap), ...crafted.map(() => 1e-4)]
+  const x = simplexPrices(A, c, b)
+
+  const runs = stages
+    .map((s, k) => ({ id: s.id, code: s.code, runs: Math.ceil(x[k] - 1e-6), ap: s.ap }))
+    .filter((r) => r.runs > 0)
+    .sort((p, q) => q.runs * q.ap - p.runs * p.ap)
+  const crafts = Object.fromEntries(crafted.flatMap(([id], k) => {
+    const times = Math.ceil(x[stages.length + k] - 1e-6)
+    return times > 0 ? [[id, times]] : []
+  }))
+  return { sanity: runs.reduce((a, r) => a + r.runs * r.ap, 0), runs, crafts, unavailable }
+}
+
+/** Turns the drop matrix from Penguin Statistics into drop rates per stage. */
+export function toStages(
+  matrix: { stageId: string; itemId: string; times: number; quantity: number }[],
+  stageInfo: Record<string, { code: string; ap: number }>,
+  minSamples = 100,
+): Stage[] {
+  const out = new Map<string, Stage>()
+  for (const row of matrix) {
+    const info = Object.hasOwn(stageInfo, row.stageId) ? stageInfo[row.stageId] : undefined
+    // small samples give wild rates, which the optimiser would happily exploit
+    if (!info || !(row.times >= minSamples) || !(row.quantity > 0)) continue
+    if (!out.has(row.stageId)) out.set(row.stageId, { id: row.stageId, code: info.code, ap: info.ap, drops: {} })
+    out.get(row.stageId)!.drops[row.itemId] = row.quantity / row.times
+  }
+  return [...out.values()]
+}
