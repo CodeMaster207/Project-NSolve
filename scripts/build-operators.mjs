@@ -21,7 +21,8 @@ const [table, ranges] = await Promise.all([get(SOURCE), get(RANGES)])
 const attackType = (c) => {
   const d = (c.description ?? "").replace(/<[^>]*>/g, "") // drop the game's markup
   if (/does not attack/i.test(d)) return "none"
-  if (/Arts damage/i.test(d)) return "arts"
+  // skills are not simulated, so "Arts damage while the skill is active" stays physical
+  if (/Arts damage/i.test(d) && !/Arts damage while the skill is active/i.test(d)) return "arts"
   if (c.profession === "MEDIC") return "heal"
   return "physical"
 }

@@ -254,7 +254,7 @@ export default function LevelEdit() {
                   </ul>
                 </details>
               )}
-              <p className="mt-1 text-xs text-ash-500">An estimate: skills, talents, trust, redeploying and multi-target attacks are not modelled, and it has not been checked against the real game.</p>
+              <p className="mt-1 text-xs text-ash-500">An estimate: skills, talents, modules, redeploying and splash or chain attacks are not modelled, and it has not been checked against the real game.</p>
             </div>
           )}
           <p className="mt-2 min-h-5 text-sm font-bold text-ash-700" role="status">{msg || (pickedChar ? `Placing ${pickedChar.name}: click a tile.` : "Pick a character, then click a tile to deploy at the playhead time.")}</p>

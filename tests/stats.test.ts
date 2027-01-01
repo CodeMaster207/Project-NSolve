@@ -29,6 +29,7 @@ test("damage type follows the trait text", () => {
   assert.equal(op("Hibiscus").attack, "heal")
   assert.equal(op("Lava").attack, "arts")
   assert.equal(op("Beeswax").attack, "none")
+  assert.equal(op("Shalem").attack, "physical") // Arts only while a skill runs
   assert.equal(op("Fang").attack, "physical")
 })
 
