@@ -23,9 +23,10 @@ Looked at all files and commits on every branch.
 - **The owner's commits carry a personal email address in their author metadata, which is public.** To avoid this in future commits, turn on "Keep my email addresses private" in GitHub's email settings and set `git config user.email` to the `noreply` address shown there. Removing it from old commits needs a history rewrite and force-push, which is the owner's decision; copies may already exist.
 
 ### Second session, same day (owner asked to keep going until 14:30)
-- Levels: 3 to 14. Fixed overlapping waves and fragments, dropped stacked waits, and a stale map picture.
+- Levels: 3 to 20. Fixed overlapping waves and fragments, dropped stacked waits, and a stale map picture.
 - Simulator: retreat, event log, per-operator totals, simple targeting traits, trust and potential.
 - Solver: web worker, longer search option, plain summary.
+- Stats: module bonuses. Farming plan: EXP.
 - Editor: range overlay, timeline marks, keyboard deploying, phone layout, solution rename/duplicate/delete/export/import.
 - New Resources page: material calculator and farming plan.
 - Farms: picture upload, map fitted to coordinates.

@@ -9,6 +9,7 @@ const BASE = "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData_YoSt
 const STAGES = [
   "main_00-01", "main_00-02", "main_00-04", "main_00-05", "main_00-06", "main_00-08", "main_00-09", "main_00-10",
   "main_01-01", "main_01-04", "main_01-05", "main_01-07", "main_01-09", "main_01-10",
+  "main_02-01", "main_02-02", "main_02-04", "main_02-06", "main_04-02", "main_04-08",
 ]
 const CHECKPOINTS = ["MOVE", "WAIT_FOR_SECONDS"]
 

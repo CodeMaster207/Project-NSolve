@@ -40,7 +40,7 @@ It connects to the main goal: the solver may say a plan needs an operator at a c
 
 Working now (front-end only, data saved in browser local storage):
 
-- Arknights Level Placement (selection and edit) on 14 real maps from episodes 0 and 1
+- Arknights Level Placement (selection and edit) on 20 real maps from episodes 0, 1, 2 and 4
 - Playback of enemy waves, deploying operators by click or drag and drop, timeline trim
 - Arknights Character Info with a picker over all 374 operators, game avatars, class icons
 - Arknights API page (lists the data sources and tests the connection; nothing is fetched yet)
@@ -103,7 +103,7 @@ Left: skills and talents, redeploy, splash and chain attacks, other subclass tra
 - Compare the solver against known human solutions as a check.
 
 ### 4. More maps
-**Partly done.** 14 levels. Not added because the app lacks the mechanic: 0-3, 0-7, 0-11, 1-6 (wait-for-fragment-time checkpoints), 1-2, 1-3, 1-8, 1-11 (fences or pieces placed by the stage), 1-12 (teleports). Episodes 2 onwards have not been looked at.
+**Partly done.** 20 levels. Not added because the app lacks the mechanic: 0-3, 0-7, 0-11, 1-6 (wait-for-fragment-time checkpoints), 1-2, 1-3, 1-8, 1-11 (fences or pieces placed by the stage), 1-12 (teleports). From episodes 2 to 4 (first ten stages each) only 2-1, 2-2, 2-4, 2-6, 4-2 and 4-8 use nothing unsupported. Episodes 5 onwards have not been looked at.
 - Add levels by listing ids in `scripts/build-maps.mjs`, then re-run it.
 - Levels like R8-3 (the original example) need teleporting enemies (`tile_telin` / `tile_telout`) and waiting checkpoints handled in the route builder.
 - Support multiple waves and enemy branching routes.

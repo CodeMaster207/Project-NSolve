@@ -22,7 +22,7 @@ Planned games:
 - Map preview with the enemy routes drawn on it, plus each level's deployment limit and life points.
 - Add a new solution, or edit an existing one (result, challenge mode, date modified, time elapsed).
 
-**Working maps** (real stage layouts from the game data): 14 levels from episodes 0 and 1.
+**Working maps** (real stage layouts from the game data): 20 levels from episodes 0, 1, 2 and 4.
 
 Solutions can be renamed, duplicated, deleted, and exported to or imported from a file.
 
@@ -82,7 +82,7 @@ Next.js (App Router), React, TypeScript and Tailwind CSS v4, with the Nunito fon
 
 Operator avatars, enemy icons and the map pictures are the game's own images, loaded at runtime from the community repo [yuanyan3060/ArknightsGameResource](https://github.com/yuanyan3060/ArknightsGameResource). Class icons come from [Aceship/Arknight-Images](https://github.com/Aceship/Arknight-Images) (see [`src/lib/assets.ts`](src/lib/assets.ts)). They are not copied into this project and belong to Hypergryph/Yostar. If an image fails to load, the app falls back to drawn shapes and initials.
 
-The map pictures are angled 320x180 renders, so the tile grid is projected onto them with a fitted camera transform ([`src/lib/maps.ts`](src/lib/maps.ts)). It was fitted on three maps and checked by eye on all 14. Each new map should be checked by eye.
+The map pictures are angled 320x180 renders, so the tile grid is projected onto them with a fitted camera transform ([`src/lib/maps.ts`](src/lib/maps.ts)). It was fitted on three maps and checked by eye on all 20. Each new map should be checked by eye.
 
 ## Map data
 
