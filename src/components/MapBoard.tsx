@@ -146,7 +146,7 @@ export function MapBoard({
   items.sort((a, b) => a.y - b.y)
 
   return (
-    <svg viewBox={`0 0 ${IMG_W} ${IMG_H}`} className="h-auto w-full rounded-xl border-2 border-ash-300 bg-ash-900" role="img" aria-label={`Map ${map.code} ${map.name}`} onMouseLeave={() => onHoverTile?.(null)}>
+    <svg viewBox={`0 0 ${IMG_W} ${IMG_H}`} className="h-auto w-full rounded-xl border-2 border-ash-300 bg-ash-900" role={onTileClick ? "group" : "img"} aria-label={`Map ${map.code} ${map.name}`} onMouseLeave={() => onHoverTile?.(null)}>
       <rect width={IMG_W} height={IMG_H} fill="#1b1c20" />
       {!imgFailed && <image href={mapImageUrl(map.id)} width={IMG_W} height={IMG_H} preserveAspectRatio="none" onError={() => setImgFailed(true)} />}
 
@@ -162,8 +162,19 @@ export function MapBoard({
               stroke={deploy ? (k === "r" ? "#f9d646" : "#ffffff") : imgFailed ? "#00000033" : "none"}
               strokeOpacity={deploy ? 0.55 : 1}
               strokeWidth={deploy ? 0.8 : 0.5}
-              className={onTileClick ? "cursor-pointer hover:fill-white/20" : undefined}
+              className={onTileClick ? "cursor-pointer hover:fill-white/20 focus-visible:fill-white/40 focus:outline-none" : undefined}
               onClick={() => onTileClick?.(r, c)}
+              {...(onTileClick && deploy && {
+                tabIndex: 0,
+                role: "button",
+                "aria-label": `Row ${r + 1}, column ${c + 1}, ${k === "r" ? "high ground" : "ground"}`,
+                onFocus: () => onHoverTile?.([r, c]),
+                onKeyDown: (e: React.KeyboardEvent) => {
+                  if (e.key !== "Enter" && e.key !== " ") return
+                  e.preventDefault()
+                  onTileClick(r, c)
+                },
+              })}
               onMouseEnter={() => onHoverTile?.([r, c])}
               onDragEnter={() => onHoverTile?.([r, c])}
               onDragOver={onDropTile ? (e) => e.preventDefault() : undefined}

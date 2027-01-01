@@ -25,7 +25,7 @@ export function SolverPanel({ map, characters, onUse }: { map: GameMap; characte
     const op = getOperator(c.gameId)
     if (!c.owned || !op) return []
     const { stats, range } = statsAt(op, c.elite, c.level)
-    return [{ charId: c.id, position: op.position, attack: op.attack, stats, range }]
+    return [{ charId: c.id, position: op.position, attack: op.attack, targets: op.targets, airFirst: op.airFirst, stats, range }]
   })
 
   const stop = () => {

@@ -99,7 +99,8 @@ export default function LevelEdit() {
     else patch({ squad: [...sol.squad, id] })
   }
 
-  const placed = (r: number, c: number) => sol.placements.find((p) => p.row === r && p.col === c && p.t <= t)
+  const gone = (p: Placement, at: number) => p.retreat !== undefined && p.retreat <= at
+  const placed = (r: number, c: number) => sol.placements.find((p) => p.row === r && p.col === c && p.t <= t && !gone(p, t))
   const pickedChar = picked ? byId(picked) : null
 
   /** Deploys a character at the playhead time; adds them to the squad if they are not in it yet. */
@@ -110,7 +111,7 @@ export default function LevelEdit() {
     if (!"mra".includes(tile)) return setMsg("You can't deploy on that tile.")
     const position = getOperator(ch.gameId)?.position
     if (!canDeploy(tile, ch.cls, position)) return setMsg(`${ch.name} can only deploy on ${deployHint(ch.cls, position)}.`)
-    if (sol!.placements.some((p) => p.row === r && p.col === c && p.charId !== charId)) return setMsg("Another character is already deployed there.")
+    if (sol!.placements.some((p) => p.row === r && p.col === c && p.charId !== charId && !gone(p, Math.round(t)))) return setMsg("Another character is already deployed there.")
     const inSquad = sol!.squad.includes(charId)
     if (!inSquad && sol!.squad.length >= SQUAD_SIZE) return setMsg(`A squad holds ${SQUAD_SIZE} characters.`)
     const np: Placement = { id: uid(), charId, row: r, col: c, dir: "R", t: Math.round(t) }
@@ -151,7 +152,7 @@ export default function LevelEdit() {
   }
 
   const board: BoardPlacement[] = sol.placements
-    .filter((p) => p.t <= t)
+    .filter((p) => p.t <= t && !gone(p, t))
     .map((p) => ({ ...unitState(p), id: p.id, label: (byId(p.charId)?.name ?? "?").replace(/^Example /, "").slice(0, 2), name: byId(p.charId)?.name ?? "Unknown", cls: byId(p.charId)?.cls, gameId: byId(p.charId)?.gameId, rarity: byId(p.charId)?.rarity, row: p.row, col: p.col, dir: p.dir, selected: p.charId === picked }))
 
   const tintChar = dragId ? byId(dragId) : pickedChar
