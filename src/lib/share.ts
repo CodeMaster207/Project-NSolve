@@ -40,7 +40,8 @@ export function importSolution(text: string, mine: Character[], newId: () => str
   const added: Character[] = []
   for (const c of data.characters) {
     if (!isObj(c) || !str(c.id) || !str(c.name)) continue
-    const gameId = str(c.gameId) || undefined
+    // it ends up in image addresses, so only accept the shape game ids have
+    const gameId = /^char_[a-z0-9_]+$/i.test(str(c.gameId)) ? str(c.gameId) : undefined
     const have = mine.find((m) => (gameId ? m.gameId === gameId : !m.gameId && m.name === c.name))
     if (have) ids.set(str(c.id), have.id)
     else {

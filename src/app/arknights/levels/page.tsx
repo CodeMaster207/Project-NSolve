@@ -8,6 +8,7 @@ import { Badge, PageTitle, btnDanger, btnGhost, btnPrimary, card } from "@/compo
 import { gameMaps } from "@/lib/maps"
 import { seedCharacters } from "@/lib/seed"
 import { exportSolution, importSolution } from "@/lib/share"
+import { simulate } from "@/lib/combat"
 import { mapDuration } from "@/lib/sim"
 import { fmtTime, uid, useStore } from "@/lib/store"
 import type { Character, Solution, SolutionStore } from "@/lib/types"
@@ -36,7 +37,8 @@ export default function LevelSelection() {
       result: "Not run",
       challenge: "-",
       keepFrom: 0,
-      keepTo: mapDuration(map),
+      // later waves wait for earlier ones, so run it once with nobody deployed
+      keepTo: Math.ceil(Math.max(mapDuration(map), simulate({ ...map, life: 1e9 }, []).time)),
       squad: [],
       support: null,
       placements: [],
