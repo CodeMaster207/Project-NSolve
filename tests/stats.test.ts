@@ -24,3 +24,10 @@ test("stats grow with level", () => {
   assert.ok(statsAt(m, 0, 20).stats.atk > statsAt(m, 0, 1).stats.atk)
   assert.ok(statsAt(m, 0, 20).stats.atk < statsAt(m, 0, 40).stats.atk)
 })
+
+test("damage type follows the trait text", () => {
+  assert.equal(op("Hibiscus").attack, "heal")
+  assert.equal(op("Lava").attack, "arts")
+  assert.equal(op("Beeswax").attack, "none")
+  assert.equal(op("Fang").attack, "physical")
+})

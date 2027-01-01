@@ -19,10 +19,10 @@ const [table, ranges] = await Promise.all([get(SOURCE), get(RANGES)])
 
 // The game only says how an operator attacks in the trait text.
 const attackType = (c) => {
-  const d = c.description ?? ""
+  const d = (c.description ?? "").replace(/<[^>]*>/g, "") // drop the game's markup
+  if (/does not attack/i.test(d)) return "none"
   if (/Arts damage/i.test(d)) return "arts"
   if (c.profession === "MEDIC") return "heal"
-  if (/does not attack|not attack/i.test(d)) return "none"
   return "physical"
 }
 const stats = ({ data: a }) => ({

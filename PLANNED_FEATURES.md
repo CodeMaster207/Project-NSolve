@@ -2,7 +2,7 @@
 
 Notes for picking the project back up (for example during the sem break). Not linked from the README on purpose.
 
-Last updated: 2026-12-20. The design is considered settled; the work left is features.
+Last updated: 2027-01-01. The design is considered settled; the work left is features.
 
 ## Main goal
 
@@ -46,7 +46,9 @@ Working now (front-end only, data saved in browser local storage):
 - Arknights API page (lists the data sources and tests the connection; nothing is fetched yet)
 - Minecraft Farm Simulator screen (manual data only, no simulation)
 
-What the preview does *not* do yet: operators do not block or attack, so a run cannot be won or lost. That is the first gap, because the AI needs a score to optimise.
+Added 2027-01-01: real operator and enemy stats, a first combat simulator (`src/lib/combat.ts`), and a search-based solver (`src/lib/solver.ts`) with a "Search for a plan" button. Tests: `pnpm test`.
+
+The biggest gap now is **accuracy**: the simulator has not been compared with the real game, and it ignores skills and talents.
 
 ## How the solver should fit together
 
@@ -67,6 +69,8 @@ Open questions to decide when we start:
 ## Planned, in a suggested order
 
 ### 1. Real operator and enemy data (feeds the simulator)
+**Mostly done.** Done: stats, position, attack ranges, enemy stats, source and fetch date on the character page, precomputed by the build scripts. Left: choosing the source from the API page (the scripts always use the English repository), drawing a range on the map, and trust/potential/module bonuses.
+
 - Wire Character Info to the active source on the API page: import stats (HP, ATK, DEF, attack interval, range, block count, DP cost) from `character_table.json` instead of typing them in.
 - Set `position` (melee or ranged) from the game data instead of guessing from the class. Specialists in particular can differ.
 - Attack ranges: parse the range tables (`range_table.json`) so a range can be drawn and used.
@@ -76,6 +80,9 @@ Open questions to decide when we start:
 
 ### 2. Combat simulation (the core)
 Right now enemies only walk their routes.
+
+**Partly done.** Done: blocking, attacks, physical/arts damage, healing, life points, DP and deployment limit, headless and deterministic, result shown on the edit page (kept separate from the user's own "Result" field).
+Left: skills and talents, retreat and redeploy, splash and multi-target attacks, other subclass traits (for example melee operators that can hit flying enemies, bards' area healing), enemy arts damage and abilities, push/weight, timeline hover details.
 - Blocking: melee operators stop enemies (block count) on their tile.
 - Attacking: operators and enemies deal physical and arts damage with the game's formulas; healing for medics.
 - Life points: enemies reaching the base cost life; the run fails at 0.
@@ -86,6 +93,8 @@ Right now enemies only walk their routes.
 - From the wireframe: on the timeline, hover to show where a character was placed, which enemies got through and which characters went down.
 
 ### 3. AI solver (the main goal)
+**Partly done.** Done: greedy plus local search in `src/lib/solver.ts`, "Search for a plan" button with progress, stop, and apply. It runs on the page in small chunks. Left: moving it to a web worker, plain-words explanation, comparison with known human solutions, retreat/skill timing in the search, the optional LLM stage ("Solve with AI" is still disabled).
+
 - Search over squads and deployments scored by the simulator (see "How the solver should fit together").
 - Wire the disabled **Solve with AI** button: pick a level and owned operators, get back a ready solution with a preview, then let the user edit it.
 - Show progress and the best plan found so far; allow cancel.
@@ -139,3 +148,8 @@ Deliberately left for later.
 - **Local storage keys** are versioned (`nsolve:solutions`, `nsolve:characters-v2`, `nsolve:farms`). Changing a saved data shape means bumping the key or writing a migration, or old browsers will show stale data.
 - **PaySense is the style reference.** The look (Nunito font, chunky offset shadows, collapsible sidebar) was copied from `Project PaySense`, with the banana theme swapped for gray (`ash`) and red (`ember`) in `src/app/styles.css`.
 - **Commands:** `pnpm install`, `pnpm dev` (http://localhost:3000), `pnpm build`.
+
+## Questions for the owner
+- Can you record a few real runs of 0-1, 0-2 and 1-7 (operators, levels, tiles, timings, life lost)? Without them the simulator cannot be checked.
+- Is `moveSpeed 1.0 = 1 tile per second` right? The preview has assumed it from the start; if the real game is slower, results will be too pessimistic. Check against a recording.
+- For "Solve with AI": which LLM provider, and who provides and pays for the API key?

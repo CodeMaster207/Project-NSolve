@@ -1,0 +1,83 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import { btnGhost, btnPrimary } from "@/components/ui"
+import { resultLabel } from "@/lib/combat"
+import type { GameMap } from "@/lib/maps"
+import { getOperator } from "@/lib/operators"
+import { solve, type Candidate, type PlannedUnit, type Progress } from "@/lib/solver"
+import { statsAt } from "@/lib/stats"
+import { fmtTime } from "@/lib/store"
+import type { Character } from "@/lib/types"
+
+const facing = { U: "up", R: "right", D: "down", L: "left" }
+
+/** Runs the search over the owned characters and offers the best plan it finds. */
+export function SolverPanel({ map, characters, onUse }: { map: GameMap; characters: Character[]; onUse: (plan: PlannedUnit[]) => void }) {
+  const [progress, setProgress] = useState<Progress | null>(null)
+  const [running, setRunning] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  const roster: Candidate[] = characters.flatMap((c) => {
+    const op = getOperator(c.gameId)
+    if (!c.owned || !op) return []
+    const { stats, range } = statsAt(op, c.elite, c.level)
+    return [{ charId: c.id, position: op.position, attack: op.attack, stats, range }]
+  })
+
+  const stop = () => {
+    clearTimeout(timer.current)
+    setRunning(false)
+  }
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  function start() {
+    const search = solve(map, roster)
+    setProgress(null)
+    setRunning(true)
+    // One chunk per timer tick keeps the page responsive and cancellable.
+    const step = () => {
+      const next = search.next()
+      if (next.done) return setRunning(false)
+      setProgress(next.value)
+      timer.current = setTimeout(step, 0)
+    }
+    timer.current = setTimeout(step, 0)
+  }
+
+  const name = (id: string) => characters.find((c) => c.id === id)?.name ?? "Unknown"
+
+  return (
+    <div className="mb-4 rounded-xl border-2 border-ash-200 bg-white p-4 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        {running
+          ? <button type="button" onClick={stop} className={btnGhost}>Stop searching</button>
+          : <button type="button" onClick={start} disabled={roster.length === 0} className={btnPrimary}>Search for a plan</button>}
+        <p className="text-ash-500">
+          {roster.length === 0
+            ? "Add owned characters from the game data on the Character Info page first."
+            : `Tries placements of your ${roster.length} owned characters in the simulator. Runs in your browser, no AI.`}
+        </p>
+      </div>
+      {progress && (
+        <div className="mt-3" role="status">
+          <p className="font-extrabold">
+            {running ? "Searching" : progress.done ? "Finished" : "Stopped"}: {progress.tried} plans tried. Best so far: {resultLabel(progress.result)}
+            {" "}(life lost {progress.result.lifeLost}, {progress.result.kills} of {map.spawns.length} enemies defeated)
+          </p>
+          <ul className="my-2 space-y-0.5">
+            {[...progress.plan]
+              .sort((a, b) => (progress.result.deployedAt[a.id] ?? Infinity) - (progress.result.deployedAt[b.id] ?? Infinity))
+              .map((u) => {
+                const at = progress.result.deployedAt[u.id]
+                return <li key={u.id}><b>{at === undefined ? "Never deployed" : fmtTime(at)}</b> {name(u.charId)} at row {u.row + 1}, col {u.col + 1}, facing {facing[u.dir]}</li>
+              })}
+          </ul>
+          {!running && progress.plan.length > 0 && (
+            <button type="button" onClick={() => { onUse(progress.plan); setProgress(null) }} className={btnGhost}>Replace this solution&apos;s plan with it</button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

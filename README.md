@@ -2,7 +2,7 @@
 
 A web app dedicated to video game research.
 
-> **Status:** Early development. The front-end for the Arknights and Minecraft screens works and saves to your browser's local storage. AI, the API, sign-in and a database are not built yet.
+> **Status:** Early development. The front-end for the Arknights and Minecraft screens works and saves to your browser's local storage. A first combat simulator and a search-based solver are in. AI, the API, sign-in and a database are not built yet.
 
 ## Overview
 
@@ -32,7 +32,10 @@ Planned games:
 - Squad management: current squad, support unit, owned characters and all characters, with search.
 - **Solve with AI** (not built yet).
 
-> Enemies move on the real routes and schedule, but operators do not block or attack yet, so the preview is not a full battle simulation. Enemy speeds are the game's raw values and are approximate in tiles per second.
+- **Simulated result**: operators block, attack and heal, and the level is judged cleared or failed.
+- **Search for a plan**: tries placements of your owned characters and keeps the best one. No AI or API involved.
+
+> The simulation is an estimate: no skills, talents, trust, retreat or multi-target attacks, and it has not been checked against the real game. Enemy speeds are the game's raw values and are approximate in tiles per second.
 
 #### Character Info
 - Searchable, class-filterable character list (for example Defender, Healer).
@@ -76,7 +79,7 @@ The map pictures are angled 320x180 renders, so the tile grid is projected onto 
 
 ## Map data
 
-Tile layouts, routes and waves come from the [ArknightsGameData](https://github.com/Kengxxiao/ArknightsGameData_YoStar) repository (English). [`scripts/build-maps.mjs`](scripts/build-maps.mjs) downloads the stage files and writes the compact [`src/data/maps.json`](src/data/maps.json) that the app reads. [`scripts/build-operators.mjs`](scripts/build-operators.mjs) does the same for the operator list (`src/data/operators.json`: name, class, rarity). To add a level, add its id (for example `main_02-01`) to `STAGES` in the script and run `node scripts/build-maps.mjs`.
+Tile layouts, routes and waves come from the [ArknightsGameData](https://github.com/Kengxxiao/ArknightsGameData_YoStar) repository (English). [`scripts/build-maps.mjs`](scripts/build-maps.mjs) downloads the stage files and writes the compact [`src/data/maps.json`](src/data/maps.json) that the app reads. [`scripts/build-operators.mjs`](scripts/build-operators.mjs) does the same for the operators (`src/data/operators.json`: name, class, rarity, stats and attack ranges). To add a level, add its id (for example `main_02-01`) to `STAGES` in the script and run `node scripts/build-maps.mjs`.
 
 Levels with teleporting enemies or special mechanics (for example `R8-3`) need extra handling before they can be added.
 
@@ -88,6 +91,7 @@ Requires Node.js and pnpm.
 pnpm install
 pnpm dev      # http://localhost:3000
 pnpm build    # production build
+pnpm test     # simulator and solver tests (Node 22.18 or newer)
 ```
 
 ## Roadmap

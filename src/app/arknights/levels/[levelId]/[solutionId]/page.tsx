@@ -5,6 +5,7 @@ import { useParams } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Icon } from "@/components/Icon"
 import { OperatorTile } from "@/components/OperatorTile"
+import { SolverPanel } from "@/components/SolverPanel"
 import { MapBoard, MapLegend, type BoardPlacement } from "@/components/MapBoard"
 import { AiButton, PageTitle, btnGhost, card } from "@/components/ui"
 import { frameAt, resultLabel, simulate } from "@/lib/combat"
@@ -166,6 +167,18 @@ export default function LevelEdit() {
         <Link href="/arknights/levels" className={btnGhost}><Icon name="back" className="size-4" /> Back</Link>
         <AiButton>Solve with AI</AiButton>
       </div>
+
+      <SolverPanel
+        key={levelId}
+        map={map}
+        characters={characters}
+        onUse={(plan) => {
+          patch({ squad: plan.map((u) => u.charId), placements: plan.map((u) => ({ id: uid(), charId: u.charId, row: u.row, col: u.col, dir: u.dir, t: u.t })) })
+          setT(0)
+          setPlaying(false)
+          setMsg("Plan applied. Press Play to watch it.")
+        }}
+      />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
         <section className={`${card} p-5`}>
