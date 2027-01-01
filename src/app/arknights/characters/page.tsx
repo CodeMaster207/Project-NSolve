@@ -143,6 +143,16 @@ export default function Characters() {
                   </label>
                 </div>
               )}
+              {op && game && (op.modules?.length ?? 0) > 0 && (
+                <label className="block text-sm font-bold">Module
+                  <select value={cur.module ? `${cur.module.index}:${cur.module.stage}` : ""} onChange={(e) => { const [index, stage] = e.target.value.split(":").map(Number); patch({ module: e.target.value ? { index, stage } : undefined }) }} className="mt-1 w-full">
+                    <option value="">None</option>
+                    {op.modules!.flatMap((m, index) => m.stages.map((_, k) => (
+                      <option key={`${index}:${k}`} value={`${index}:${k + 1}`} disabled={game.elite < 2 || game.level < m.level}>{m.name} stage {k + 1} (Elite 2 level {m.level})</option>
+                    )))}
+                  </select>
+                </label>
+              )}
               {game && op && (
                 <div className="rounded-xl bg-ash-50 p-3 text-sm">
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
@@ -153,7 +163,7 @@ export default function Characters() {
                       <div key={k} className="flex justify-between gap-2"><dt className="text-ash-500">{k}</dt><dd className="font-extrabold">{v}</dd></div>
                     ))}
                   </dl>
-                  <p className="mt-2 text-xs text-ash-500">From {operatorSource.name}, fetched {operatorSource.fetched}. Modules, talents and skills are not included.</p>
+                  <p className="mt-2 text-xs text-ash-500">From {operatorSource.name}, fetched {operatorSource.fetched}. Talents, skills and module effects are not included.</p>
                 </div>
               )}
               <label className="block text-sm font-bold">{op ? "Notes" : "Stats"}

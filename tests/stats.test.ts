@@ -48,3 +48,12 @@ test("trust and potential add the game's bonuses", () => {
   assert.equal(statsAt(m, 0, 1, { potential: 6 }).stats.cost, base.cost + costDrop)
   assert.deepEqual(statsAt(m, 0, 1, { potential: 1 }).stats, base)
 })
+
+test("a module adds its stats only once unlocked", () => {
+  const m = op("Mountain")
+  const on = { module: { index: 0, stage: 1 } }
+  const level = m.modules![0].level
+  assert.equal(statsAt(m, 2, level, on).stats.atk, statsAt(m, 2, level).stats.atk + m.modules![0].stages[0].atk!)
+  assert.deepEqual(statsAt(m, 1, 50, on).stats, statsAt(m, 1, 50).stats)
+  assert.deepEqual(statsAt(m, 2, level - 1, on).stats, statsAt(m, 2, level - 1).stats)
+})

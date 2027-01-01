@@ -15,7 +15,9 @@ const get = async (url) => {
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`)
   return r.json()
 }
-const [table, ranges] = await Promise.all([get(SOURCE), get(RANGES)])
+const [table, ranges, equip, battleEquip] = await Promise.all(
+  [SOURCE, RANGES, SOURCE.replace("character_table", "uniequip_table"), SOURCE.replace("character_table", "battle_equip_table")].map(get),
+)
 
 // The game only says how an operator attacks in the trait text.
 const attackType = (c) => {
@@ -48,6 +50,17 @@ const potential = (c) =>
     Object.fromEntries((p.buff?.attributes.attributeModifiers ?? []).flatMap((m) =>
       m.formulaItem === "ADDITION" && POTENTIAL[m.attributeType] ? [[POTENTIAL[m.attributeType], m.value]] : [])),
   )
+// Stat bonuses of each module stage. Module trait and talent changes are not included.
+const MODULE = { max_hp: "hp", atk: "atk", def: "def", magic_resistance: "res", cost: "cost", respawn_time: "redeploy", attack_speed: "attackSpeed", block_cnt: "block" }
+const modules = (id) =>
+  Object.values(equip.equipDict)
+    .filter((m) => m.charId === id && battleEquip[m.uniEquipId])
+    .map((m) => ({
+      name: m.uniEquipName,
+      level: m.unlockLevel,
+      stages: battleEquip[m.uniEquipId].phases.map((p) =>
+        Object.fromEntries(p.attributeBlackboard.flatMap((a) => (MODULE[a.key] ? [[MODULE[a.key], a.value]] : [])))),
+    }))
 const stats = ({ data: a }) => ({
   hp: a.maxHp, atk: a.atk, def: a.def, res: a.magicResistance, cost: a.cost,
   block: a.blockCnt, interval: a.baseAttackTime, redeploy: a.respawnTime,
@@ -64,7 +77,7 @@ const ops = Object.entries(table)
   .filter(([id, c]) => id.startsWith("char_") && !c.isNotObtainable && CLASSES[c.profession])
   .map(([id, c]) => ({ id, name: c.name, cls: CLASSES[c.profession], rarity: Number(String(c.rarity).replace("TIER_", "")),
     position: c.position === "RANGED" ? "ranged" : c.position === "ALL" ? "all" : "melee",
-    attack: attackType(c), ...targeting(c), trust: trust(c), potential: potential(c), phases: phases(c),
+    attack: attackType(c), ...targeting(c), trust: trust(c), potential: potential(c), modules: modules(id), phases: phases(c),
   }))
   .sort((a, b) => a.name.localeCompare(b.name))
 

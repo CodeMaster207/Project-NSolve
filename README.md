@@ -38,7 +38,7 @@ Solutions can be renamed, duplicated, deleted, and exported to or imported from 
 - **Search for a plan**: tries placements of your owned characters and keeps the best one, in a background worker. No AI involved.
 - Retreat operators, see attack ranges, timeline marks for leaks and defeats, and a plain summary of what each operator did.
 
-> The simulation is an estimate: no skills, talents, modules or redeploying, and it has not been checked against the real game. Enemy speeds are the game's raw values and are approximate in tiles per second.
+> The simulation is an estimate: no skills, talents, module effects or redeploying, and it has not been checked against the real game. Enemy speeds are the game's raw values and are approximate in tiles per second.
 
 #### Character Info
 - Searchable, class-filterable character list (for example Defender, Healer).

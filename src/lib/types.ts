@@ -40,6 +40,8 @@ export type Character = {
   /** Trust in percent (0 to 100) and potential (1 to 6). Absent means 0 and 1. */
   trust?: number
   potential?: number
+  /** Equipped module: its position in the operator's list and stage 1 to 3. */
+  module?: { index: number; stage: number }
   stats: string
   source: string
   owned: boolean

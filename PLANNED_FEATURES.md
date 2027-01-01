@@ -69,7 +69,7 @@ Open questions to decide when we start:
 ## Planned, in a suggested order
 
 ### 1. Real operator and enemy data (feeds the simulator)
-**Mostly done.** Done: stats with trust and potential, position, attack ranges (drawn on the map), enemy stats, source and fetch date on the character page, precomputed by the build scripts. Left: choosing the source from the API page (the scripts always use the English repository) and module stat bonuses.
+**Mostly done.** Done: stats with trust and potential, position, attack ranges (drawn on the map), enemy stats, source and fetch date on the character page, precomputed by the build scripts. Left: choosing the source from the API page (the scripts always use the English repository) .
 
 - Wire Character Info to the active source on the API page: import stats (HP, ATK, DEF, attack interval, range, block count, DP cost) from `character_table.json` instead of typing them in.
 - Set `position` (melee or ranged) from the game data instead of guessing from the class. Specialists in particular can differ.
