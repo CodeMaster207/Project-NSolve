@@ -165,7 +165,7 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
       const info = map.enemies[map.spawns[en.i].e]
       if (!info.flying) {
         const blocker = units.find(
-          (u) => "ma".includes(map.grid[u.row][u.col]) && Math.hypot(u.row - en.row, u.col - en.col) <= 0.5 &&
+          (u) => "ma".includes(map.grid[u.row]?.[u.col] ?? "x") && Math.hypot(u.row - en.row, u.col - en.col) <= 0.5 &&
             enemies.filter((o) => o.blocker === u).length < u.stats.block,
         )
         if (blocker) {

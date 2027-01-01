@@ -22,7 +22,7 @@ const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFin
  * come from anyone. Returns the solution, its map, and any characters to add.
  * Characters the user already has keep their own elite and level.
  */
-export function importSolution(text: string, mine: Character[], newId: () => string) {
+export function importSolution(text: string, mine: Character[], newId: () => string, grids: Record<string, string[]>) {
   let data: unknown
   try {
     data = JSON.parse(text)
@@ -33,6 +33,9 @@ export function importSolution(text: string, mine: Character[], newId: () => str
     throw new Error("That is not an NSolve solution file.")
   }
   const s = data.solution
+  const mapId = str(data.mapId)
+  const grid = Object.hasOwn(grids, mapId) ? grids[mapId] : undefined
+  if (!grid) throw new Error("That solution is for a level this app does not have.")
   const ids = new Map<string, string>()
   const added: Character[] = []
   for (const c of data.characters) {
@@ -50,13 +53,18 @@ export function importSolution(text: string, mine: Character[], newId: () => str
       })
     }
   }
-  const placements: Placement[] = (Array.isArray(s.placements) ? s.placements : []).flatMap((p: unknown) => {
+  const placed = new Set<string>()
+  const placements: Placement[] = (Array.isArray(s.placements) ? s.placements.slice(0, 50) : []).flatMap((p: unknown) => {
     if (!isObj(p)) return []
     const charId = ids.get(str(p.charId))
     const dir = p.dir
     if (!charId || (dir !== "U" && dir !== "R" && dir !== "D" && dir !== "L")) return []
+    const row = Math.floor(num(p.row, -1)), col = Math.floor(num(p.col, -1))
+    // only deployable tiles, and one placement per character
+    if (!"mra".includes(grid[row]?.[col] ?? "x") || placed.has(charId)) return []
+    placed.add(charId)
     const retreat = typeof p.retreat === "number" ? num(p.retreat) : undefined
-    return [{ id: newId(), charId, row: Math.floor(num(p.row)), col: Math.floor(num(p.col)), dir, t: num(p.t), ...(retreat === undefined ? {} : { retreat }) }]
+    return [{ id: newId(), charId, row, col, dir, t: num(p.t), ...(retreat === undefined ? {} : { retreat }) }]
   })
   const solution: Solution = {
     id: newId(),
@@ -66,9 +74,9 @@ export function importSolution(text: string, mine: Character[], newId: () => str
     challenge: str(s.challenge) || "-",
     keepFrom: num(s.keepFrom),
     keepTo: num(s.keepTo),
-    squad: (Array.isArray(s.squad) ? s.squad : []).flatMap((id: unknown) => ids.get(str(id)) ?? []),
+    squad: [...new Set((Array.isArray(s.squad) ? s.squad : []).flatMap((id: unknown) => ids.get(str(id)) ?? []))].slice(0, 12),
     support: ids.get(str(s.support)) ?? null,
     placements,
   }
-  return { mapId: str(data.mapId), solution, added }
+  return { mapId, solution, added }
 }

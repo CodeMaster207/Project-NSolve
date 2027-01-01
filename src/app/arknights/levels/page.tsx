@@ -71,9 +71,8 @@ export default function LevelSelection() {
 
   async function upload(file: File) {
     try {
-      const r = importSolution(await file.text(), characters, uid)
-      const target = gameMaps.find((m) => m.id === r.mapId)
-      if (!target) throw new Error("That solution is for a level this app does not have.")
+      const r = importSolution(await file.text(), characters, uid, Object.fromEntries(gameMaps.map((m) => [m.id, m.grid])))
+      const target = gameMaps.find((m) => m.id === r.mapId)!
       if (r.added.length) setCharacters((all) => [...all, ...r.added])
       setStore((p) => ({ ...p, [target.id]: [...(p[target.id] ?? []), r.solution] }))
       setLevelId(target.id)
