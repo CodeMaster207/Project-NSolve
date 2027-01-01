@@ -37,3 +37,13 @@ test("targeting comes from the trait text", () => {
   assert.equal(op("Popukar").targets, "blocked")
   assert.equal(op("Fang").targets, undefined)
 })
+
+test("trust and potential add the game's bonuses", () => {
+  const m = op("Melantha")
+  const base = statsAt(m, 0, 1).stats
+  assert.equal(statsAt(m, 0, 1, { trust: 100 }).stats.atk, base.atk + m.trust!.atk)
+  assert.equal(statsAt(m, 0, 1, { trust: 500 }).stats.atk, base.atk + m.trust!.atk)
+  const costDrop = m.potential!.reduce((a, p) => a + (p.cost ?? 0), 0)
+  assert.equal(statsAt(m, 0, 1, { potential: 6 }).stats.cost, base.cost + costDrop)
+  assert.deepEqual(statsAt(m, 0, 1, { potential: 1 }).stats, base)
+})

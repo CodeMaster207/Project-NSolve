@@ -25,7 +25,7 @@ export default function Characters() {
   const shown = chars.filter((c) => (cls === "All" || c.cls === cls) && c.name.toLowerCase().includes(q.toLowerCase()))
   const cur = chars.find((c) => c.id === sel) ?? null
   const op = getOperator(cur?.gameId)
-  const game = cur && op ? statsAt(op, cur.elite, cur.level) : null
+  const game = cur && op ? statsAt(op, cur.elite, cur.level, cur) : null
   const maxLevel = game?.maxLevel ?? 90
   const patch = (p: Partial<Character>) => cur && setChars((all) => all.map((c) => (c.id === cur.id ? { ...c, ...p } : c)))
 
@@ -131,6 +131,18 @@ export default function Characters() {
               <label className="block text-sm font-bold">Level: {game?.level ?? cur.level} / {maxLevel}
                 <input type="range" min={1} max={maxLevel} value={game?.level ?? cur.level} onChange={(e) => patch({ level: Number(e.target.value) })} className="mt-1 w-full" />
               </label>
+              {op && (
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-sm font-bold">Trust: {cur.trust ?? 0}%
+                    <input type="range" min={0} max={100} value={cur.trust ?? 0} onChange={(e) => patch({ trust: Number(e.target.value) })} className="mt-1 w-full" />
+                  </label>
+                  <label className="block text-sm font-bold">Potential
+                    <select value={cur.potential ?? 1} onChange={(e) => patch({ potential: Number(e.target.value) })} className="mt-1 w-full">
+                      {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </label>
+                </div>
+              )}
               {game && op && (
                 <div className="rounded-xl bg-ash-50 p-3 text-sm">
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
@@ -141,7 +153,7 @@ export default function Characters() {
                       <div key={k} className="flex justify-between gap-2"><dt className="text-ash-500">{k}</dt><dd className="font-extrabold">{v}</dd></div>
                     ))}
                   </dl>
-                  <p className="mt-2 text-xs text-ash-500">From {operatorSource.name}, fetched {operatorSource.fetched}. Trust, potential, modules, talents and skills are not included.</p>
+                  <p className="mt-2 text-xs text-ash-500">From {operatorSource.name}, fetched {operatorSource.fetched}. Modules, talents and skills are not included.</p>
                 </div>
               )}
               <label className="block text-sm font-bold">{op ? "Notes" : "Stats"}

@@ -3,13 +3,13 @@
 
 import type { Character, Placement, Solution } from "./types.ts"
 
-type SharedCharacter = Pick<Character, "id" | "gameId" | "name" | "cls" | "elite" | "level" | "rarity">
+type SharedCharacter = Pick<Character, "id" | "gameId" | "name" | "cls" | "elite" | "level" | "rarity" | "trust" | "potential">
 
 export function exportSolution(mapId: string, solution: Solution, characters: Character[]) {
   const used = new Set([...solution.squad, ...solution.placements.map((p) => p.charId), solution.support])
   const shared: SharedCharacter[] = characters
     .filter((c) => used.has(c.id))
-    .map(({ id, gameId, name, cls, elite, level, rarity }) => ({ id, gameId, name, cls, elite, level, rarity }))
+    .map(({ id, gameId, name, cls, elite, level, rarity, trust, potential }) => ({ id, gameId, name, cls, elite, level, rarity, trust, potential }))
   return JSON.stringify({ app: "nsolve", version: 1, mapId, solution, characters: shared }, null, 2)
 }
 
@@ -50,6 +50,7 @@ export function importSolution(text: string, mine: Character[], newId: () => str
       added.push({
         id, gameId, name: str(c.name), cls: str(c.cls), rarity: num(c.rarity) || undefined,
         elite: Math.min(2, Math.floor(num(c.elite))) as 0 | 1 | 2, level: Math.max(1, Math.floor(num(c.level, 1))),
+        trust: Math.min(100, Math.floor(num(c.trust))), potential: Math.max(1, Math.min(6, Math.floor(num(c.potential, 1)))),
         stats: "", source: "Imported solution", owned: false,
       })
     }

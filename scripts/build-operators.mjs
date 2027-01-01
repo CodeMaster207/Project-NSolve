@@ -35,6 +35,18 @@ const targeting = (c) => {
   if (/Attacks aerial enemies first/i.test(d)) return { airFirst: true }
   return {}
 }
+// Bonus at full (100%) trust, which is the game's favor key frame 50.
+const trust = (c) => {
+  const a = c.favorKeyFrames?.at(-1)?.data
+  return { hp: a?.maxHp ?? 0, atk: a?.atk ?? 0, def: a?.def ?? 0, res: a?.magicResistance ?? 0 }
+}
+// Stat changes for potential 2 to 6. Talent upgrades have none and stay empty.
+const POTENTIAL = { COST: "cost", RESPAWN_TIME: "redeploy", ATK: "atk", DEF: "def", MAX_HP: "hp", ATTACK_SPEED: "attackSpeed", MAGIC_RESISTANCE: "res" }
+const potential = (c) =>
+  (c.potentialRanks ?? []).map((p) =>
+    Object.fromEntries((p.buff?.attributes.attributeModifiers ?? []).flatMap((m) =>
+      m.formulaItem === "ADDITION" && POTENTIAL[m.attributeType] ? [[POTENTIAL[m.attributeType], m.value]] : [])),
+  )
 const stats = ({ data: a }) => ({
   hp: a.maxHp, atk: a.atk, def: a.def, res: a.magicResistance, cost: a.cost,
   block: a.blockCnt, interval: a.baseAttackTime, redeploy: a.respawnTime,
@@ -51,7 +63,7 @@ const ops = Object.entries(table)
   .filter(([id, c]) => id.startsWith("char_") && !c.isNotObtainable && CLASSES[c.profession])
   .map(([id, c]) => ({ id, name: c.name, cls: CLASSES[c.profession], rarity: Number(String(c.rarity).replace("TIER_", "")),
     position: c.position === "RANGED" ? "ranged" : c.position === "ALL" ? "all" : "melee",
-    attack: attackType(c), ...targeting(c), phases: phases(c),
+    attack: attackType(c), ...targeting(c), trust: trust(c), potential: potential(c), phases: phases(c),
   }))
   .sort((a, b) => a.name.localeCompare(b.name))
 

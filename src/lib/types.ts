@@ -37,6 +37,9 @@ export type Character = {
   cls: string
   elite: 0 | 1 | 2
   level: number
+  /** Trust in percent (0 to 100) and potential (1 to 6). Absent means 0 and 1. */
+  trust?: number
+  potential?: number
   stats: string
   source: string
   owned: boolean
