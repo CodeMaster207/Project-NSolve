@@ -46,3 +46,8 @@ A full code review, including code from before this branch, and fixes for what i
 2. Confirm the enemy speed unit.
 3. Choose an LLM provider and API key for "Solve with AI".
 4. Compare one operator's totals on the Resources page with the game's upgrade screens.
+
+## 2027-01-02
+- Simulator: enemies the game's handbook marks as Arts attackers now deal Arts damage (RES instead of DEF).
+- Levels: 20 to 23 (0-3, 0-7, 0-11). Their "wait until fragment time" checkpoints are turned into timed waits by the build script. Grids checked against the map pictures; all three open in the editor and the plan search runs.
+- Not checked against the real game. Left for later: redeploying (needs editor, import and solver changes, and a decision on cost rules).
