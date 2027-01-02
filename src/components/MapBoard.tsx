@@ -16,6 +16,10 @@ export type BoardPlacement = {
   col: number
   dir: "U" | "R" | "D" | "L"
   selected?: boolean
+  /** Remaining HP from 0 to 1, drawn as a bar. */
+  hp?: number
+  /** Drawn see-through: waiting for DP, or defeated. */
+  faded?: boolean
 }
 
 // Flat colors, only used if the game's map picture cannot be loaded.
@@ -42,9 +46,18 @@ export function MapLegend() {
 
 /** One image drawn over a fallback shape: if the image fails, the shape still shows. */
 function Pic({ href, x, y, size, round = false }: { href: string; x: number; y: number; size: number; round?: boolean }) {
-  const [failed, setFailed] = useState(false)
-  if (failed) return null
-  return <image href={href} x={x} y={y} width={size} height={size} onError={() => setFailed(true)} style={round ? { clipPath: "circle(50%)" } : undefined} />
+  const [failedHref, setFailedHref] = useState<string>()
+  if (failedHref === href) return null
+  return <image href={href} x={x} y={y} width={size} height={size} onError={() => setFailedHref(href)} style={round ? { clipPath: "circle(50%)" } : undefined} />
+}
+
+function HpBar({ x, y, width, hp, color }: { x: number; y: number; width: number; hp: number; color: string }) {
+  return (
+    <>
+      <rect x={x} y={y} width={width} height={2} fill="#1b1c20" />
+      <rect x={x} y={y} width={width * Math.max(0, Math.min(1, hp))} height={2} fill={color} />
+    </>
+  )
 }
 
 /**
@@ -53,11 +66,15 @@ function Pic({ href, x, y, size, round = false }: { href: string; x: number; y: 
  * in seconds. `legal` (optional) tints the hovered tile while placing.
  */
 export function MapBoard({
-  map, t = 0, showEnemies = true, showRoutes = false, placements = [], onTileClick, onHoverTile, onDropTile, legal,
+  map, t = 0, enemies, range, showEnemies = true, showRoutes = false, placements = [], onTileClick, onHoverTile, onDropTile, legal,
 }: {
   map: GameMap
   t?: number
+  /** Enemies from a simulation. Without it they just walk their routes at time `t`. */
+  enemies?: { i: number; row: number; col: number; hp: number }[]
   showEnemies?: boolean
+  /** Tiles to outline as an attack range. */
+  range?: [number, number][]
   showRoutes?: boolean
   placements?: BoardPlacement[]
   onTileClick?: (row: number, col: number) => void
@@ -84,7 +101,7 @@ export function MapBoard({
     items.push({
       y,
       node: (
-        <g key={p.id} pointerEvents="none">
+        <g key={p.id} pointerEvents="none" opacity={p.faded ? 0.4 : 1}>
           <title>{p.name}</title>
           <circle cx={ax} cy={ay} r={w * 0.09} fill="#ef4a42" stroke="#fff" strokeWidth={1} />
           <rect x={x - size / 2} y={top} width={size} height={size} rx={size * 0.1} fill="#3d4047" stroke={p.selected ? "#ef4a42" : "#fff"} strokeWidth={p.selected ? 2 : 1.2} />
@@ -97,18 +114,21 @@ export function MapBoard({
             </>
           )}
           <rect x={x - size / 2} y={top + size - Math.max(2, size * 0.09)} width={size} height={Math.max(2, size * 0.09)} fill={stripe} />
+          {p.hp !== undefined && <HpBar x={x - size / 2} y={top + size + 1} width={size} hp={p.hp} color="#4ade80" />}
         </g>
       ),
     })
   }
 
   if (showEnemies) {
-    map.spawns.forEach((s, i) => {
+    const shown = enemies ?? map.spawns.flatMap((_, i) => {
       const pos = enemyAt(map, i, t)
-      if (!pos) return
-      const e = map.enemies[s.e]
-      const [x, y] = pt(pos[0], pos[1])
-      const size = tileWidth(map, pos[0], pos[1]) * 0.6
+      return pos ? [{ i, row: pos[0], col: pos[1], hp: 1 }] : []
+    })
+    for (const { i, row, col, hp } of shown) {
+      const e = map.enemies[map.spawns[i].e]
+      const [x, y] = pt(row, col)
+      const size = tileWidth(map, row, col) * 0.6
       items.push({
         y,
         node: (
@@ -117,15 +137,16 @@ export function MapBoard({
             <circle cx={x} cy={y - size * 0.4} r={size / 2} fill="#ef4a42" stroke="#fff" strokeWidth={1.2} />
             <Pic href={enemyUrl(e.id)} x={x - size / 2} y={y - size * 0.9} size={size} round />
             <circle cx={x} cy={y - size * 0.4} r={size / 2} fill="none" stroke="#d92d26" strokeWidth={1.4} />
+            {hp < 1 && <HpBar x={x - size / 2} y={y + size * 0.14} width={size} hp={hp} color="#ef4a42" />}
           </g>
         ),
       })
-    })
+    }
   }
   items.sort((a, b) => a.y - b.y)
 
   return (
-    <svg viewBox={`0 0 ${IMG_W} ${IMG_H}`} className="h-auto w-full rounded-xl border-2 border-ash-300 bg-ash-900" role="img" aria-label={`Map ${map.code} ${map.name}`} onMouseLeave={() => onHoverTile?.(null)}>
+    <svg viewBox={`0 0 ${IMG_W} ${IMG_H}`} className="h-auto w-full rounded-xl border-2 border-ash-300 bg-ash-900" role={onTileClick ? "group" : "img"} aria-label={`Map ${map.code} ${map.name}`} onMouseLeave={() => onHoverTile?.(null)}>
       <rect width={IMG_W} height={IMG_H} fill="#1b1c20" />
       {!imgFailed && <image href={mapImageUrl(map.id)} width={IMG_W} height={IMG_H} preserveAspectRatio="none" onError={() => setImgFailed(true)} />}
 
@@ -141,8 +162,19 @@ export function MapBoard({
               stroke={deploy ? (k === "r" ? "#f9d646" : "#ffffff") : imgFailed ? "#00000033" : "none"}
               strokeOpacity={deploy ? 0.55 : 1}
               strokeWidth={deploy ? 0.8 : 0.5}
-              className={onTileClick ? "cursor-pointer hover:fill-white/20" : undefined}
+              className={onTileClick ? "cursor-pointer hover:fill-white/20 focus-visible:fill-white/40 focus:outline-none" : undefined}
               onClick={() => onTileClick?.(r, c)}
+              {...(onTileClick && deploy && {
+                tabIndex: 0,
+                role: "button",
+                "aria-label": `Row ${r + 1}, column ${c + 1}, ${k === "r" ? "high ground" : "ground"}`,
+                onFocus: () => onHoverTile?.([r, c]),
+                onKeyDown: (e: React.KeyboardEvent) => {
+                  if (e.key !== "Enter" && e.key !== " ") return
+                  e.preventDefault()
+                  onTileClick(r, c)
+                },
+              })}
               onMouseEnter={() => onHoverTile?.([r, c])}
               onDragEnter={() => onHoverTile?.([r, c])}
               onDragOver={onDropTile ? (e) => e.preventDefault() : undefined}
@@ -159,6 +191,10 @@ export function MapBoard({
             <polyline key={i} points={rt.path.map(([r, c]) => pt(r, c).map((v) => v.toFixed(1)).join(",")).join(" ")} fill="none" stroke="#ef4a42" strokeWidth={1.4} strokeDasharray={rt.flying ? "1 3" : "3 2.5"} strokeLinecap="round" opacity={0.7} pointerEvents="none" />
           ) : null,
         )}
+
+      {range
+        ?.filter(([r, c]) => r >= 0 && c >= 0 && r < map.rows && c < map.cols)
+        .map(([r, c]) => <polygon key={`range-${r}-${c}`} points={tilePoints(map, r, c)} fill="#f59e0b4d" stroke="#f59e0b" strokeWidth={1} pointerEvents="none" />)}
 
       {items.map((it) => it.node)}
     </svg>

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Icon } from "@/components/Icon"
 import { AiButton, Badge, PageTitle, btnDanger, btnGhost, btnPrimary, card } from "@/components/ui"
+import { fitPoints, parseXZ } from "@/lib/farms"
 import { seedFarms } from "@/lib/seed"
 import { uid, useStore } from "@/lib/store"
 import type { Farm } from "@/lib/types"
@@ -23,6 +24,27 @@ export default function Farms() {
     setFarms((p) => [...p, f])
     setSel(f.id)
     setName("")
+  }
+
+  const located = farms.flatMap((f) => {
+    const xz = parseXZ(f.coords)
+    return xz ? [{ f, xz }] : []
+  })
+  const points = fitPoints(located.map((l) => l.xz))
+
+  /** Shrinks the picture before saving, because browser storage is small. */
+  async function addPicture(file: File) {
+    try {
+      const image = await createImageBitmap(file)
+      const scale = Math.min(1, 480 / Math.max(image.width, image.height))
+      const canvas = document.createElement("canvas")
+      canvas.width = Math.round(image.width * scale)
+      canvas.height = Math.round(image.height * scale)
+      canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height)
+      patch({ picture: canvas.toDataURL("image/jpeg", 0.8) })
+    } catch {
+      alert("That file could not be read as a picture.")
+    }
   }
 
   return (
@@ -60,17 +82,12 @@ export default function Farms() {
           {ready && view === "map" && (
             <div className="relative aspect-video rounded-xl border-2 border-dashed border-ash-300 bg-ash-50">
               <p className="absolute left-3 top-2 text-xs text-ash-500">Top-down view (X across, Z down)</p>
-              {farms.map((f) => {
-                const m = /X=(-?\d+).*Z=\s*(-?\d+)/.exec(f.coords)
-                if (!m) return null
-                const left = Math.min(95, Math.max(5, 50 + Number(m[1]) / 4))
-                const top = Math.min(90, Math.max(10, 50 + (Number(m[2]) - 200) / 4))
-                return (
-                  <button key={f.id} type="button" onClick={() => setSel(f.id)} title={f.name} style={{ left: `${left}%`, top: `${top}%` }} className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 px-2 py-0.5 text-xs font-bold ${f.id === sel ? "border-ember-900 bg-ember-500 text-white" : "border-ash-900 bg-white"}`}>
-                    {f.name}
-                  </button>
-                )
-              })}
+              {located.map(({ f }, i) => (
+                <button key={f.id} type="button" onClick={() => setSel(f.id)} title={`${f.name}: ${f.coords}`} style={{ left: `${points[i].left}%`, top: `${points[i].top}%` }} className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 px-2 py-0.5 text-xs font-bold ${f.id === sel ? "border-ember-900 bg-ember-500 text-white" : "border-ash-900 bg-white"}`}>
+                  {f.name}
+                </button>
+              ))}
+              {located.length < farms.length && <p className="absolute bottom-2 left-3 text-xs text-ash-500">{farms.length - located.length} without X and Z coordinates are not shown.</p>}
             </div>
           )}
 
@@ -88,7 +105,11 @@ export default function Farms() {
                 <h2 className="text-lg font-extrabold">{cur.name}</h2>
                 <Badge tone={cur.status === "Verified" ? "ok" : "gray"}>{cur.status}</Badge>
               </div>
-              <div className="grid aspect-video place-items-center rounded-xl border-2 border-dashed border-ash-300 bg-ash-50 text-center text-sm text-ash-500">Picture of the farm (upload comes later)</div>
+              <label className="grid aspect-video cursor-pointer place-items-center overflow-hidden rounded-xl border-2 border-dashed border-ash-300 bg-ash-50 text-center text-sm text-ash-500 focus-within:border-ember-500">
+                {cur.picture ? <img src={cur.picture} alt={`Picture of ${cur.name}`} className="size-full object-contain" /> : "Add a picture of the farm"}
+                <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (file) addPicture(file); e.target.value = "" }} />
+              </label>
+              {cur.picture && <button type="button" onClick={() => patch({ picture: undefined })} className="text-xs font-bold text-ember-600">Remove picture</button>}
               {([
                 ["Flow rate", "flow"], ["Seed", "seed"], ["Version", "version"], ["Coordinates", "coords"],
               ] as const).map(([label, key]) => (
@@ -106,7 +127,7 @@ export default function Farms() {
                 </button>
               </div>
               {cur.verification && <p className="text-xs text-ash-500">Verified by {cur.verification === "manual" ? "hand" : "AI"}.</p>}
-              <button type="button" onClick={() => { setFarms((all) => all.filter((f) => f.id !== cur.id)); setSel(null) }} className={btnDanger}><Icon name="trash" className="size-4" /> Delete farm</button>
+              <button type="button" onClick={() => { if (!confirm(`Delete "${cur.name}"? This cannot be undone.`)) return; setFarms((all) => all.filter((f) => f.id !== cur.id)); setSel(null) }} className={btnDanger}><Icon name="trash" className="size-4" /> Delete farm</button>
             </div>
           )}
         </aside>

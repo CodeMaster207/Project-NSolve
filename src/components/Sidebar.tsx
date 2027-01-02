@@ -14,6 +14,7 @@ const groups: { title?: string; items: Item[] }[] = [
     items: [
       { href: "/arknights/levels", label: "Level Placement", icon: "map" },
       { href: "/arknights/characters", label: "Character Info", icon: "users" },
+      { href: "/arknights/resources", label: "Resources", icon: "cube" },
       { href: "/arknights/api", label: "API", icon: "link" },
     ],
   },
@@ -27,7 +28,9 @@ export function Sidebar() {
   const path = usePathname()
   const [collapsed, setCollapsed] = useState(false)
   useEffect(() => {
-    if (localStorage.getItem("sidebar-collapsed") === "1") setCollapsed(true)
+    const saved = localStorage.getItem("sidebar-collapsed")
+    // on a phone, start collapsed unless the user has chosen otherwise
+    if (saved === "1" || (saved === null && window.matchMedia("(max-width: 767px)").matches)) setCollapsed(true)
   }, [])
   const toggle = () =>
     setCollapsed((c) => {

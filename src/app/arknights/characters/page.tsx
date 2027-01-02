@@ -4,15 +4,14 @@ import { useMemo, useState } from "react"
 import { Icon } from "@/components/Icon"
 import { OperatorTile } from "@/components/OperatorTile"
 import { PageTitle, btnDanger, btnGhost, btnPrimary, card } from "@/components/ui"
-import operators from "@/data/operators.json"
+import { gameOperators, getOperator, operatorSource } from "@/lib/operators"
 import { seedCharacters } from "@/lib/seed"
+import { statsAt, type Operator } from "@/lib/stats"
 import { uid, useStore } from "@/lib/store"
 import type { Character } from "@/lib/types"
 
-type Operator = { id: string; name: string; cls: string; rarity: number }
-const gameOperators = operators as Operator[]
 const classes = ["Vanguard", "Guard", "Defender", "Sniper", "Caster", "Medic", "Supporter", "Specialist"]
-const SOURCE = "ArknightsGameData (YoStar, English)"
+const SOURCE = operatorSource.name
 
 export default function Characters() {
   const [chars, setChars, ready] = useStore<Character[]>("characters-v2", seedCharacters)
@@ -25,6 +24,9 @@ export default function Characters() {
 
   const shown = chars.filter((c) => (cls === "All" || c.cls === cls) && c.name.toLowerCase().includes(q.toLowerCase()))
   const cur = chars.find((c) => c.id === sel) ?? null
+  const op = getOperator(cur?.gameId)
+  const game = cur && op ? statsAt(op, cur.elite, cur.level, cur) : null
+  const maxLevel = game?.maxLevel ?? 90
   const patch = (p: Partial<Character>) => cur && setChars((all) => all.map((c) => (c.id === cur.id ? { ...c, ...p } : c)))
 
   const matches = useMemo(() => {
@@ -55,7 +57,7 @@ export default function Characters() {
     <>
       <PageTitle icon="users" title="Arknights: Character Info" sub="Stats here are the default for the Level Placement page" />
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <section className={`${card} p-5`}>
+        <section className={`${card} min-w-0 p-5`}>
           <div className="mb-4 flex flex-wrap gap-2">
             <input aria-label="Search characters" placeholder="Search..." value={q} onChange={(e) => setQ(e.target.value)} className="min-w-40 flex-1" />
             <select aria-label="Filter by class" value={cls} onChange={(e) => setCls(e.target.value)}>
@@ -71,7 +73,7 @@ export default function Characters() {
                 <input placeholder="Type an operator name..." value={pickQ} onChange={(e) => setPickQ(e.target.value)} className="mt-1 w-full" autoFocus />
               </label>
               {matches.length > 0 && (
-                <ul className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+                <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-3">
                   {matches.map((o) => (
                     <li key={o.id}>
                       <button type="button" onClick={() => addFromGame(o)} className="w-full rounded-lg p-1 hover:bg-white" title={`Add ${o.name}`}>
@@ -95,7 +97,7 @@ export default function Characters() {
           )}
 
           {ready && (
-            <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-3">
               {shown.map((c) => (
                 <li key={c.id}>
                   <button type="button" onClick={() => setSel(c.id)} className={`w-full rounded-lg p-1.5 ${c.id === sel ? "bg-ember-100" : "hover:bg-ash-50"}`}>
@@ -109,7 +111,7 @@ export default function Characters() {
           <div className="mt-4 grid h-20 place-items-center rounded-xl border-2 border-dashed border-ash-300 text-sm text-ash-500">Drop screenshot to auto-add with AI (coming soon)</div>
         </section>
 
-        <aside className={`${card} p-5`}>
+        <aside className={`${card} min-w-0 p-5`}>
           {!cur ? (
             <p className="text-sm text-ash-500">Select a character to see their stats.</p>
           ) : (
@@ -122,14 +124,49 @@ export default function Characters() {
                 </div>
               </div>
               <label className="block text-sm font-bold">Rank (Elite)
-                <select value={cur.elite} onChange={(e) => patch({ elite: Number(e.target.value) as 0 | 1 | 2 })} className="mt-1 w-full">
-                  <option value={0}>Elite 0</option><option value={1}>Elite 1</option><option value={2}>Elite 2</option>
+                <select value={game?.elite ?? cur.elite} onChange={(e) => patch({ elite: Number(e.target.value) as 0 | 1 | 2 })} className="mt-1 w-full">
+                  {[0, 1, 2].slice(0, op?.phases.length ?? 3).map((e) => <option key={e} value={e}>Elite {e}</option>)}
                 </select>
               </label>
-              <label className="block text-sm font-bold">Level: {cur.level}
-                <input type="range" min={1} max={90} value={cur.level} onChange={(e) => patch({ level: Number(e.target.value) })} className="mt-1 w-full" />
+              <label className="block text-sm font-bold">Level: {game?.level ?? cur.level} / {maxLevel}
+                <input type="range" min={1} max={maxLevel} value={game?.level ?? cur.level} onChange={(e) => patch({ level: Number(e.target.value) })} className="mt-1 w-full" />
               </label>
-              <label className="block text-sm font-bold">Stats
+              {op && (
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-sm font-bold">Trust: {cur.trust ?? 0}%
+                    <input type="range" min={0} max={100} value={cur.trust ?? 0} onChange={(e) => patch({ trust: Number(e.target.value) })} className="mt-1 w-full" />
+                  </label>
+                  <label className="block text-sm font-bold">Potential
+                    <select value={cur.potential ?? 1} onChange={(e) => patch({ potential: Number(e.target.value) })} className="mt-1 w-full">
+                      {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </label>
+                </div>
+              )}
+              {op && game && (op.modules?.length ?? 0) > 0 && (
+                <label className="block text-sm font-bold">Module
+                  <select value={cur.module ? `${cur.module.index}:${cur.module.stage}` : ""} onChange={(e) => { const [index, stage] = e.target.value.split(":").map(Number); patch({ module: e.target.value ? { index, stage } : undefined }) }} className="mt-1 w-full">
+                    <option value="">None</option>
+                    {op.modules!.flatMap((m, index) => m.stages.map((_, k) => (
+                      <option key={`${index}:${k}`} value={`${index}:${k + 1}`} disabled={game.elite < 2 || game.level < m.level}>{m.name} stage {k + 1} (Elite 2 level {m.level})</option>
+                    )))}
+                  </select>
+                </label>
+              )}
+              {game && op && (
+                <div className="rounded-xl bg-ash-50 p-3 text-sm">
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
+                    {([
+                      ["HP", game.stats.hp], ["ATK", game.stats.atk], ["DEF", game.stats.def], ["RES", game.stats.res],
+                      ["DP cost", game.stats.cost], ["Block", game.stats.block], ["Attack every", `${game.stats.interval.toFixed(2)}s`], ["Position", op.position],
+                    ] as const).map(([k, v]) => (
+                      <div key={k} className="flex justify-between gap-2"><dt className="text-ash-500">{k}</dt><dd className="font-extrabold">{v}</dd></div>
+                    ))}
+                  </dl>
+                  <p className="mt-2 text-xs text-ash-500">From {operatorSource.name}, fetched {operatorSource.fetched}. Talents, skills and module effects are not included.</p>
+                </div>
+              )}
+              <label className="block text-sm font-bold">{op ? "Notes" : "Stats"}
                 <textarea value={cur.stats} onChange={(e) => patch({ stats: e.target.value })} rows={3} className="mt-1 w-full" />
               </label>
               <label className="block text-sm font-bold">Source (which website)

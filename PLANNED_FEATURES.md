@@ -2,7 +2,7 @@
 
 Notes for picking the project back up (for example during the sem break). Not linked from the README on purpose.
 
-Last updated: 2026-12-20. The design is considered settled; the work left is features.
+Last updated: 2027-01-02. The design is considered settled; the work left is features.
 
 ## Main goal
 
@@ -40,13 +40,15 @@ It connects to the main goal: the solver may say a plan needs an operator at a c
 
 Working now (front-end only, data saved in browser local storage):
 
-- Arknights Level Placement (selection and edit) on three real maps: 0-1, 0-2, 1-7
+- Arknights Level Placement (selection and edit) on 23 real maps from episodes 0, 1, 2 and 4
 - Playback of enemy waves, deploying operators by click or drag and drop, timeline trim
 - Arknights Character Info with a picker over all 374 operators, game avatars, class icons
 - Arknights API page (lists the data sources and tests the connection; nothing is fetched yet)
 - Minecraft Farm Simulator screen (manual data only, no simulation)
 
-What the preview does *not* do yet: operators do not block or attack, so a run cannot be won or lost. That is the first gap, because the AI needs a score to optimise.
+Added 2027-01-01: real operator and enemy stats, a first combat simulator (`src/lib/combat.ts`), and a search-based solver (`src/lib/solver.ts`) with a "Search for a plan" button. Tests: `pnpm test`.
+
+The biggest gap now is **accuracy**: the simulator has not been compared with the real game, and it ignores skills and talents.
 
 ## How the solver should fit together
 
@@ -67,6 +69,8 @@ Open questions to decide when we start:
 ## Planned, in a suggested order
 
 ### 1. Real operator and enemy data (feeds the simulator)
+**Mostly done.** Done: stats with trust and potential, position, attack ranges (drawn on the map), enemy stats, source and fetch date on the character page, precomputed by the build scripts. Left: choosing the source from the API page (the scripts always use the English repository) .
+
 - Wire Character Info to the active source on the API page: import stats (HP, ATK, DEF, attack interval, range, block count, DP cost) from `character_table.json` instead of typing them in.
 - Set `position` (melee or ranged) from the game data instead of guessing from the class. Specialists in particular can differ.
 - Attack ranges: parse the range tables (`range_table.json`) so a range can be drawn and used.
@@ -76,6 +80,9 @@ Open questions to decide when we start:
 
 ### 2. Combat simulation (the core)
 Right now enemies only walk their routes.
+
+**Partly done.** Done: blocking, attacks, physical/arts damage (enemies too), healing, life points, DP and deployment limit, retreat, simple targeting traits, waves that wait for each other, an event log shown on the timeline, headless and deterministic, result shown on the edit page (kept separate from the user's own "Result" field).
+Left: skills and talents, redeploy, splash and chain attacks, other subclass traits (for example melee operators that can hit flying enemies, bards' area healing), enemy abilities, push/weight.
 - Blocking: melee operators stop enemies (block count) on their tile.
 - Attacking: operators and enemies deal physical and arts damage with the game's formulas; healing for medics.
 - Life points: enemies reaching the base cost life; the run fails at 0.
@@ -86,6 +93,8 @@ Right now enemies only walk their routes.
 - From the wireframe: on the timeline, hover to show where a character was placed, which enemies got through and which characters went down.
 
 ### 3. AI solver (the main goal)
+**Partly done.** Done: greedy plus local search in `src/lib/solver.ts`, "Search for a plan" button with progress, stop, apply, a longer search option and a plain summary, running in a web worker. Left: comparison with known human solutions, retreat/skill timing in the search, the optional LLM stage ("Solve with AI" is still disabled).
+
 - Search over squads and deployments scored by the simulator (see "How the solver should fit together").
 - Wire the disabled **Solve with AI** button: pick a level and owned operators, get back a ready solution with a preview, then let the user edit it.
 - Show progress and the best plan found so far; allow cancel.
@@ -94,8 +103,9 @@ Right now enemies only walk their routes.
 - Compare the solver against known human solutions as a check.
 
 ### 4. More maps
+**Partly done.** 23 levels. Not added because the app lacks the mechanic: 1-6 (a card and a crate placed by the stage), 1-2, 1-3, 1-8, 1-11 (fences or pieces placed by the stage), 1-12 (teleports). From episodes 2 to 4 (first ten stages each) only 2-1, 2-2, 2-4, 2-6, 4-2 and 4-8 use nothing unsupported. Episodes 5 onwards have not been looked at.
 - Add levels by listing ids in `scripts/build-maps.mjs`, then re-run it.
-- Levels like R8-3 (the original example) need teleporting enemies (`tile_telin` / `tile_telout`) and waiting checkpoints handled in the route builder.
+- Levels like R8-3 (the original example) need teleporting enemies (`tile_telin` / `tile_telout`) and other kinds of waiting checkpoint handled in the route builder.
 - Support multiple waves and enemy branching routes.
 - Each new map needs its grid alignment checked by eye against the game picture (the projection is fitted by hand in `src/lib/maps.ts`; see the notes below).
 - Maybe a level browser by chapter instead of a flat list.
@@ -105,6 +115,7 @@ Right now enemies only walk their routes.
 - **Simulate with AI** for Minecraft farms (later).
 
 ### 6. Material calculator and resource planner (secondary goal)
+**Part A done, Part B partly.** `/arknights/resources` (no wireframe exists, so redesign it if you like). Part B has the linear programme (`src/lib/farming.ts`) with Penguin Statistics drop rates. Left: LMD farming, events and shops, which days daily stages open, priorities, and the AI explanation layer.
 - Part A first (needs only the operator work in step 1): per-operator cost, shopping list, owned inventory, crafting breakdown.
 - Then Part B: sanity-based allocation with an LP solver, then the AI prioritisation and explanation layer.
 - New Resources page in the sidebar; draw a wireframe for it in the drawio file before building.
@@ -117,13 +128,14 @@ Right now enemies only walk their routes.
 - The "API Integration" and "AI Integration" links from the wireframe's navigation bar.
 
 ### 8. Minecraft Farm Simulator
-Deliberately left for later.
+Deliberately left for later. Done so far: farm pictures, and a Map View fitted to the real X and Z coordinates.
 - Real flow-rate simulation for each farm type (iron, trident, gold).
 - Upload a farm picture; drop a world folder and check all farms at once.
 - Map View that uses real coordinates and chunk data (currently a rough scatter).
 - Verification by AI vs manual verification, with history.
 
 ### 9. Smaller items
+Done: tap and keyboard deploying, phone layout, solution rename/duplicate/delete/export, simulation tests. Left: dragging on touch screens, license.
 - Mobile and touch support (drag and drop does not work on touch screens; the layout is desktop-first).
 - Keyboard-friendly deploying (tab to a tile, press a key).
 - Solutions: rename, duplicate, delete.
@@ -139,3 +151,10 @@ Deliberately left for later.
 - **Local storage keys** are versioned (`nsolve:solutions`, `nsolve:characters-v2`, `nsolve:farms`). Changing a saved data shape means bumping the key or writing a migration, or old browsers will show stale data.
 - **PaySense is the style reference.** The look (Nunito font, chunky offset shadows, collapsible sidebar) was copied from `Project PaySense`, with the banana theme swapped for gray (`ash`) and red (`ember`) in `src/app/styles.css`.
 - **Commands:** `pnpm install`, `pnpm dev` (http://localhost:3000), `pnpm build`.
+
+## Questions for the owner
+- The preview used to overlap waves. Each group of enemies now starts after the previous one has finished spawning, and each wave after the previous is cleared. Does that match what you see in the game?
+- Penguin Statistics data is non-commercial only (CC BY-NC 4.0). Is that acceptable for this project?
+- Can you record a few real runs of 0-1, 0-2 and 1-7 (operators, levels, tiles, timings, life lost)? Without them the simulator cannot be checked.
+- Is `moveSpeed 1.0 = 1 tile per second` right? The preview has assumed it from the start; if the real game is slower, results will be too pessimistic. Check against a recording.
+- For "Solve with AI": which LLM provider, and who provides and pays for the API key?

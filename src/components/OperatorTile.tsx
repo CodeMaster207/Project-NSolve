@@ -21,7 +21,8 @@ export function OperatorTile({
   dim?: boolean
   showName?: boolean
 }) {
-  const [failed, setFailed] = useState(false)
+  const [failedId, setFailedId] = useState<string>()
+  const failed = failedId === gameId
   const stripe = rarityColor[rarity ?? 0] ?? "#6a6e76"
   return (
     <div className={`inline-flex flex-col items-center ${dim ? "opacity-50" : ""}`} style={{ width: size }}>
@@ -30,7 +31,7 @@ export function OperatorTile({
         style={{ width: size, height: size }}
       >
         {gameId && !failed ? (
-          <img src={avatarUrl(gameId)} alt="" width={size} height={size} loading="lazy" onError={() => setFailed(true)} className="size-full object-cover" />
+          <img src={avatarUrl(gameId)} alt="" width={size} height={size} loading="lazy" onError={() => setFailedId(gameId)} className="size-full object-cover" />
         ) : (
           <span className="grid size-full place-items-center font-extrabold text-white" style={{ fontSize: size * 0.34 }}>
             {name.replace(/^Example /, "").slice(0, 2)}

@@ -25,7 +25,12 @@ export function useStore<T>(key: string, seed: T) {
     (next: T | ((prev: T) => T)) => {
       setValue((prev) => {
         const v = typeof next === "function" ? (next as (p: T) => T)(prev) : next
-        localStorage.setItem("nsolve:" + key, JSON.stringify(v))
+        try {
+          localStorage.setItem("nsolve:" + key, JSON.stringify(v))
+        } catch {
+          // storage is full or blocked: keep working, but say it will not be saved
+          setTimeout(() => alert("Your browser could not save this change. Storage may be full."), 0)
+        }
         return v
       })
     },
@@ -36,4 +41,4 @@ export function useStore<T>(key: string, seed: T) {
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 9)
-export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`
+export { fmtTime } from "./time.ts"

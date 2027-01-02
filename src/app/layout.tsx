@@ -18,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={`${nunito.variable} min-h-screen font-sans antialiased`}>
         <div className="flex min-h-screen">
           <Sidebar />
-          <main className="min-w-0 flex-1 p-8">{children}</main>
+          <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
         </div>
       </body>
     </html>

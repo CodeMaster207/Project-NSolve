@@ -4,21 +4,32 @@ import Link from "next/link"
 import { useState } from "react"
 import { Icon } from "@/components/Icon"
 import { MapBoard, MapLegend } from "@/components/MapBoard"
-import { Badge, PageTitle, btnGhost, btnPrimary, card } from "@/components/ui"
-import { gameMaps } from "@/lib/maps"
+import { Badge, PageTitle, btnDanger, btnGhost, btnPrimary, card } from "@/components/ui"
+import { canDeploy, gameMaps } from "@/lib/maps"
+import { getOperator } from "@/lib/operators"
+import { seedCharacters } from "@/lib/seed"
+import { exportSolution, importSolution } from "@/lib/share"
+import { simulate } from "@/lib/combat"
 import { mapDuration } from "@/lib/sim"
 import { fmtTime, uid, useStore } from "@/lib/store"
-import type { Solution, SolutionStore } from "@/lib/types"
+import type { Character, Solution, SolutionStore } from "@/lib/types"
 
 export const isSolved = (list: Solution[]) => list.some((s) => s.result !== "Not run" && s.result !== "Failed")
 
 export default function LevelSelection() {
   const [store, setStore, ready] = useStore<SolutionStore>("solutions", {})
   const [q, setQ] = useState("")
+  const [chapter, setChapter] = useState("All")
   const [levelId, setLevelId] = useState<string>(gameMaps[0].id)
   const [solId, setSolId] = useState<string | null>(null)
 
-  const shown = gameMaps.filter((m) => `${m.code} ${m.name}`.toLowerCase().includes(q.toLowerCase()))
+  const [characters, setCharacters] = useStore<Character[]>("characters-v2", seedCharacters)
+  const [notice, setNotice] = useState("")
+
+  // the episode is the number before the dash in a level code
+  const episode = (code: string) => code.split("-")[0]
+  const chapters = [...new Set(gameMaps.map((m) => episode(m.code)))]
+  const shown = gameMaps.filter((m) => (chapter === "All" || episode(m.code) === chapter) && `${m.code} ${m.name}`.toLowerCase().includes(q.toLowerCase()))
   const map = gameMaps.find((m) => m.id === levelId) ?? gameMaps[0]
   const sols = store[map.id] ?? []
   const solution = sols.find((s) => s.id === solId) ?? null
@@ -31,7 +42,8 @@ export default function LevelSelection() {
       result: "Not run",
       challenge: "-",
       keepFrom: 0,
-      keepTo: mapDuration(map),
+      // later waves wait for earlier ones, so run it once with nobody deployed
+      keepTo: Math.ceil(Math.max(mapDuration(map), simulate({ ...map, life: 1e9 }, []).time)),
       squad: [],
       support: null,
       placements: [],
@@ -40,12 +52,56 @@ export default function LevelSelection() {
     setSolId(s.id)
   }
 
+  const today = () => new Date().toISOString().slice(0, 10)
+  const change = (fn: (list: Solution[]) => Solution[]) => setStore((p) => ({ ...p, [map.id]: fn(p[map.id] ?? []) }))
+
+  function duplicate(s: Solution) {
+    const copy: Solution = { ...s, id: uid(), name: `${s.name} (copy)`, modified: today(), result: "Not run" }
+    change((list) => [...list, copy])
+    setSolId(copy.id)
+  }
+
+  function remove(s: Solution) {
+    if (!confirm(`Delete "${s.name}"? This cannot be undone.`)) return
+    change((list) => list.filter((x) => x.id !== s.id))
+    setSolId(null)
+  }
+
+  function download(s: Solution) {
+    const url = URL.createObjectURL(new Blob([exportSolution(map.id, s, characters)], { type: "application/json" }))
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `nsolve-${map.code}-${s.name.replace(/[^a-z0-9]+/gi, "-")}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function upload(file: File) {
+    try {
+      const r = importSolution(await file.text(), characters, uid, Object.fromEntries(gameMaps.map((m) => [m.id, m.grid])), (tile, c) => canDeploy(tile, c.cls, getOperator(c.gameId)?.position))
+      const target = gameMaps.find((m) => m.id === r.mapId)!
+      if (r.added.length) setCharacters((all) => [...all, ...r.added])
+      setStore((p) => ({ ...p, [target.id]: [...(p[target.id] ?? []), r.solution] }))
+      setLevelId(target.id)
+      setSolId(r.solution.id)
+      setNotice(`Imported "${r.solution.name}" to ${target.code}.${r.added.length ? ` Added ${r.added.length} characters as not owned.` : ""}`)
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not import that file.")
+    }
+  }
+
   return (
     <>
       <PageTitle icon="map" title="Arknights: Level Placement" sub="Select a level, then add or edit a solution" />
       <div className="grid gap-6 lg:grid-cols-[1fr_26rem]">
         <section className={`${card} p-5`}>
-          <input aria-label="Search levels" placeholder="Search level name..." value={q} onChange={(e) => setQ(e.target.value)} className="mb-4 w-full" />
+          <div className="mb-4 flex flex-wrap gap-2">
+            <input aria-label="Search levels" placeholder="Search level name..." value={q} onChange={(e) => setQ(e.target.value)} className="min-w-40 flex-1" />
+            <select aria-label="Filter by episode" value={chapter} onChange={(e) => setChapter(e.target.value)}>
+              <option value="All">All episodes</option>
+              {chapters.map((c) => <option key={c} value={c}>Episode {c}</option>)}
+            </select>
+          </div>
           {ready && (
             <table className="w-full text-left text-sm">
               <thead>
@@ -70,13 +126,18 @@ export default function LevelSelection() {
               </tbody>
             </table>
           )}
-          <p className="mt-4 text-xs text-ash-500">Maps are real stage layouts from the game data. More levels can be added later.</p>
+          <label className={`${btnGhost} mt-4 cursor-pointer`}>
+            Import a solution file
+            <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = "" }} />
+          </label>
+          <p className="mt-1 min-h-4 text-xs font-bold text-ash-700" role="status">{notice}</p>
+          <p className="mt-2 text-xs text-ash-500">Maps are real stage layouts from the game data. More levels can be added later.</p>
         </section>
 
         <aside className={`${card} p-5`}>
           <h2 className="mb-1 font-extrabold">{map.code} {map.name}</h2>
           <p className="mb-3 text-sm text-ash-500">{solution ? `Solution preview: ${solution.name}` : "Map preview"} · {map.limit} deployments · {map.life} life points</p>
-          <MapBoard map={map} showEnemies={false} showRoutes />
+          <MapBoard key={map.id} map={map} showEnemies={false} showRoutes />
           <div className="mt-2"><MapLegend /></div>
           <p className="mt-1 text-xs text-ash-500">Dashed red lines are enemy routes.</p>
 
@@ -95,6 +156,14 @@ export default function LevelSelection() {
                 <dt className="text-ash-500">Time Elapsed</dt><dd className="font-bold">{fmtTime(solution.keepTo - solution.keepFrom)}</dd>
                 <dt className="text-ash-500">Deployed</dt><dd className="font-bold">{solution.placements.length} of {map.limit}</dd>
               </dl>
+              <label className="mb-2 block text-sm font-bold">Name
+                <input value={solution.name} maxLength={80} onChange={(e) => change((list) => list.map((x) => (x.id === solution.id ? { ...x, name: e.target.value, modified: today() } : x)))} className="mt-1 w-full" />
+              </label>
+              <div className="mb-3 flex flex-wrap gap-2">
+                <button type="button" onClick={() => duplicate(solution)} className={btnGhost}>Duplicate</button>
+                <button type="button" onClick={() => download(solution)} className={btnGhost}>Export</button>
+                <button type="button" onClick={() => remove(solution)} className={btnDanger}><Icon name="trash" className="size-4" /> Delete</button>
+              </div>
               <Link href={`/arknights/levels/${map.id}/${solution.id}`} className={`${btnPrimary} w-full`}><Icon name="edit" className="size-4" /> Edit solution</Link>
             </>
           )}
