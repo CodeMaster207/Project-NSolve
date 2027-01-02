@@ -20,6 +20,8 @@ export type Enemy = {
   /** Attack radius in tiles for ranged enemies, 0 otherwise. */
   range: number
   applyWay: string
+  /** Deals Arts damage, so operators use RES instead of DEF. */
+  arts?: boolean
 }
 
 export type GameMap = {

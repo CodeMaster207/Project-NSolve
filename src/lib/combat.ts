@@ -5,7 +5,7 @@
 // physical/arts damage, healing, life points, and the simpler traits (hitting
 // every blocked enemy or all in range, healing several, preferring flyers).
 // Not modelled yet: skills, talents, trust, redeploying, splash or chain
-// attacks, attack wind-up, enemy arts damage. Treat results as estimates.
+// attacks, attack wind-up. Treat results as estimates.
 
 import type { GameMap } from "./maps.ts"
 import { enemyAt, travelTime } from "./sim.ts"
@@ -254,7 +254,7 @@ export function simulate(map: GameMap, plan: Unit[], opts: { record?: boolean } 
           .sort((a, b) => b.order - a.order)[0]
       }
       if (!target) continue
-      target.hp -= damage(info.atk, "physical", target.stats.def, target.stats.res)
+      target.hp -= damage(info.atk, info.arts ? "arts" : "physical", target.stats.def, target.stats.res)
       en.cooldown = info.interval
     }
     for (let k = units.length - 1; k >= 0; k--) {

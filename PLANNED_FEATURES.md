@@ -81,8 +81,8 @@ Open questions to decide when we start:
 ### 2. Combat simulation (the core)
 Right now enemies only walk their routes.
 
-**Partly done.** Done: blocking, attacks, physical/arts damage, healing, life points, DP and deployment limit, retreat, simple targeting traits, waves that wait for each other, an event log shown on the timeline, headless and deterministic, result shown on the edit page (kept separate from the user's own "Result" field).
-Left: skills and talents, redeploy, splash and chain attacks, other subclass traits (for example melee operators that can hit flying enemies, bards' area healing), enemy arts damage and abilities, push/weight.
+**Partly done.** Done: blocking, attacks, physical/arts damage (enemies too), healing, life points, DP and deployment limit, retreat, simple targeting traits, waves that wait for each other, an event log shown on the timeline, headless and deterministic, result shown on the edit page (kept separate from the user's own "Result" field).
+Left: skills and talents, redeploy, splash and chain attacks, other subclass traits (for example melee operators that can hit flying enemies, bards' area healing), enemy abilities, push/weight.
 - Blocking: melee operators stop enemies (block count) on their tile.
 - Attacking: operators and enemies deal physical and arts damage with the game's formulas; healing for medics.
 - Life points: enemies reaching the base cost life; the run fails at 0.

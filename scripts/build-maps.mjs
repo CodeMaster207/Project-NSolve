@@ -49,6 +49,7 @@ const enemyInfo = (ref) => {
     weight: attr("massLevel", 0),
     lifeCost: pick((l) => l.lifePointReduce, 1),
     range: pick((l) => l.rangeRadius, 0),
+    arts: handbook.enemyData?.[ref.id]?.damageType?.includes("MAGIC") ?? false,
     applyWay: pick((l) => l.applyWay, "MELEE"),
   }
 }

@@ -133,3 +133,11 @@ test("a recording plays on after defeat without changing the outcome", () => {
   assert.ok(full.end > full.time)
   assert.equal(full.frames.at(-1)!.life, 0)
 })
+
+test("enemy arts damage is reduced by resistance, not defense", () => {
+  const armored = guard({ stats: { ...guard().stats, hp: 250, def: 1000 } })
+  const tough = { ...enemy, hp: 1000 }
+  const caster = corridor({ enemies: [{ ...tough, arts: true }] })
+  assert.deepEqual(simulate(caster, [armored]).downed, ["g"])
+  assert.deepEqual(simulate(corridor({ enemies: [tough] }), [armored]).downed, [])
+})
