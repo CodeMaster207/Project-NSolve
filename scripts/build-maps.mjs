@@ -2,16 +2,19 @@
 // Run with: node scripts/build-maps.mjs
 // Source: Kengxxiao/ArknightsGameData_YoStar (English). Re-run to refresh the data.
 import { writeFileSync } from "node:fs"
+import { resolveWaits } from "./fragment-waits.mjs"
 
 const BASE = "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData_YoStar/main/en_US/gamedata"
 // Only levels whose mechanics the app handles. Left out for now: fences, operators or
-// cards placed by the stage, teleports, and "wait until fragment time" checkpoints.
+// cards placed by the stage, and teleports.
 const STAGES = [
-  "main_00-01", "main_00-02", "main_00-04", "main_00-05", "main_00-06", "main_00-08", "main_00-09", "main_00-10",
+  "main_00-01", "main_00-02", "main_00-03", "main_00-04", "main_00-05", "main_00-06", "main_00-07", "main_00-08",
+  "main_00-09", "main_00-10", "main_00-11",
   "main_01-01", "main_01-04", "main_01-05", "main_01-07", "main_01-09", "main_01-10",
   "main_02-01", "main_02-02", "main_02-04", "main_02-06", "main_04-02", "main_04-08",
 ]
-const CHECKPOINTS = ["MOVE", "WAIT_FOR_SECONDS"]
+const UNTIL = "WAIT_CURRENT_FRAGMENT_TIME"
+const CHECKPOINTS = ["MOVE", "WAIT_FOR_SECONDS", UNTIL]
 
 const get = async (p) => {
   const r = await fetch(`${BASE}/${p}`)
@@ -101,6 +104,7 @@ for (const id of STAGES) {
     for (const cp of r.checkpoints ?? []) {
       if (cp.type === "MOVE") stops.push(toArr(cp.position))
       else if (cp.type === "WAIT_FOR_SECONDS" && cp.time > 0) waits.push([stops.length - 1, cp.time])
+      else if (cp.type === UNTIL) waits.push([stops.length - 1, cp.time, true])
     }
     stops.push(end)
     const flying = r.motionMode === "FLY"
@@ -110,7 +114,7 @@ for (const id of STAGES) {
       path.push(...(flying ? [stops[i + 1]] : bfs(stops[i], stops[i + 1]).slice(1)))
       stopIdx.push(path.length - 1)
     }
-    return { flying, path, waits: waits.map(([si, t]) => [stopIdx[si], t]), used: r.motionMode !== "E_NUM" }
+    return { flying, path, waits: waits.map(([si, t, until]) => [stopIdx[si], t, until]), used: r.motionMode !== "E_NUM" }
   })
 
   const enemies = lvl.enemyDbRefs.map((ref) => ({ id: ref.id, ...enemyInfo(ref) }))
@@ -133,7 +137,7 @@ for (const id of STAGES) {
         for (let i = 0; i < a.count; i++) {
           const at = time + a.preDelay + i * a.interval
           end = Math.max(end, at)
-          spawns.push({ t: +at.toFixed(2), e: enemyIdx[a.key], r: a.routeIndex, w: wave })
+          spawns.push({ t: +at.toFixed(2), e: enemyIdx[a.key], r: a.routeIndex, w: wave, f: time })
         }
       }
       time = end
@@ -145,6 +149,19 @@ for (const id of STAGES) {
       if (!CHECKPOINTS.includes(cp.type)) throw new Error(`${id}: route ${i} needs ${cp.type}, which is not supported`)
     }
   }
+  // "Wait until fragment time" depends on when the enemy gets there, so it is turned into
+  // a plain wait here, with a copy of the route for each different length. An enemy that
+  // is blocked on the way still waits the full time, which is a simplification.
+  const variants = new Map()
+  for (const s of spawns) {
+    const route = routes[s.r], fragmentStart = s.f
+    delete s.f
+    if (!route.waits.some((w) => w[2])) continue
+    const waits = resolveWaits(route, enemies[s.e].speed || 1, s.t, fragmentStart)
+    const key = `${s.r} ${JSON.stringify(waits)}`
+    if (!variants.has(key)) variants.set(key, routes.push({ ...route, waits }) - 1)
+    s.r = variants.get(key)
+  }
   spawns.sort((x, y) => x.t - y.t)
   const usedRoutes = new Set(spawns.map((s) => s.r))
   maps.push({
@@ -154,7 +171,7 @@ for (const id of STAGES) {
     rows: H, cols: W, grid,
     life: lvl.options.maxLifePoint, cost: lvl.options.initialCost, maxCost: lvl.options.maxCost, costTime: lvl.options.costIncreaseTime, limit: lvl.options.characterLimit,
     enemies,
-    routes: routes.map((r, i) => (usedRoutes.has(i) ? { flying: r.flying, path: r.path, waits: r.waits } : null)),
+    routes: routes.map((r, i) => (usedRoutes.has(i) ? { flying: r.flying, path: r.path, waits: r.waits.map(([idx, t]) => [idx, t]) } : null)),
     waves,
     spawns,
   })

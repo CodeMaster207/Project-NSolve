@@ -2,7 +2,7 @@
 
 Notes for picking the project back up (for example during the sem break). Not linked from the README on purpose.
 
-Last updated: 2027-01-01. The design is considered settled; the work left is features.
+Last updated: 2027-01-02. The design is considered settled; the work left is features.
 
 ## Main goal
 
@@ -40,7 +40,7 @@ It connects to the main goal: the solver may say a plan needs an operator at a c
 
 Working now (front-end only, data saved in browser local storage):
 
-- Arknights Level Placement (selection and edit) on 20 real maps from episodes 0, 1, 2 and 4
+- Arknights Level Placement (selection and edit) on 23 real maps from episodes 0, 1, 2 and 4
 - Playback of enemy waves, deploying operators by click or drag and drop, timeline trim
 - Arknights Character Info with a picker over all 374 operators, game avatars, class icons
 - Arknights API page (lists the data sources and tests the connection; nothing is fetched yet)
@@ -103,9 +103,9 @@ Left: skills and talents, redeploy, splash and chain attacks, other subclass tra
 - Compare the solver against known human solutions as a check.
 
 ### 4. More maps
-**Partly done.** 20 levels. Not added because the app lacks the mechanic: 0-3, 0-7, 0-11, 1-6 (wait-for-fragment-time checkpoints), 1-2, 1-3, 1-8, 1-11 (fences or pieces placed by the stage), 1-12 (teleports). From episodes 2 to 4 (first ten stages each) only 2-1, 2-2, 2-4, 2-6, 4-2 and 4-8 use nothing unsupported. Episodes 5 onwards have not been looked at.
+**Partly done.** 23 levels. Not added because the app lacks the mechanic: 1-6 (a card and a crate placed by the stage), 1-2, 1-3, 1-8, 1-11 (fences or pieces placed by the stage), 1-12 (teleports). From episodes 2 to 4 (first ten stages each) only 2-1, 2-2, 2-4, 2-6, 4-2 and 4-8 use nothing unsupported. Episodes 5 onwards have not been looked at.
 - Add levels by listing ids in `scripts/build-maps.mjs`, then re-run it.
-- Levels like R8-3 (the original example) need teleporting enemies (`tile_telin` / `tile_telout`) and waiting checkpoints handled in the route builder.
+- Levels like R8-3 (the original example) need teleporting enemies (`tile_telin` / `tile_telout`) and other kinds of waiting checkpoint handled in the route builder.
 - Support multiple waves and enemy branching routes.
 - Each new map needs its grid alignment checked by eye against the game picture (the projection is fitted by hand in `src/lib/maps.ts`; see the notes below).
 - Maybe a level browser by chapter instead of a flat list.
